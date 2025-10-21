@@ -1,0 +1,107 @@
+# Integrated Docker Compose with Proto Builder
+# This configuration builds the complete system with gRPC support
+
+version: '3.8'
+
+networks:
+  ivi-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
+
+volumes:
+  proto-cache:
+    driver: local
+
+services:
+  # Kuksa Databroker (optional - for vehicle signal simulation)
+  kuksa-databroker:
+    image: ghcr.io/eclipse-kuksa/kuksa-databroker:0.4.0
+    container_name: kuksa-databroker
+    restart: unless-stopped
+    networks:
+      ivi-network:
+        ipv4_address: 172.20.0.30
+    ports:
+      - "55555:55555"
+    command:
+      - "--address=0.0.0.0"
+      - "--port=55555"
+    healthcheck:
+      test: ["CMD-SHELL", "timeout 1 bash -c '</dev/tcp/localhost/55555' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    profiles:
+      - full
+
+  # Backend - C++ gRPC Server (with proto generation)
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.integrated
+      target: backend-runtime
+      args:
+        - BUILDKIT_INLINE_CACHE=1
+    image: dreamkit/backend:integrated
+    container_name: dreamkit-backend
+    restart: unless-stopped
+    depends_on:
+      kuksa-databroker:
+        condition: service_healthy
+        required: false
+    networks:
+      ivi-network:
+        ipv4_address: 172.20.0.20
+    ports:
+      - "50051:50051"
+    volumes:
+      - ./backend/config:/etc/dreamkit:ro
+      - proto-cache:/proto-cache:ro
+    environment:
+      - LOG_LEVEL=info
+      - GRPC_SERVER_HOST=0.0.0.0
+      - GRPC_SERVER_PORT=50051
+      - KUKSA_HOST=kuksa-databroker
+      - KUKSA_PORT=55555
+    healthcheck:
+      test: ["CMD", "pgrep", "-f", "dreamkit-backend"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    labels:
+      - "com.dreamkit.service=backend"
+      - "com.dreamkit.version=1.0.0"
+      - "com.dreamkit.build=integrated"
+
+  # Proto Distribution Service (exports generated files)
+  proto-export:
+    build:
+      context: .
+      dockerfile: Dockerfile.integrated
+      target: proto-dist
+    image: dreamkit/proto-dist:latest
+    container_name: proto-export
+    volumes:
+      - proto-cache:/output
+    command: ["/bin/sh", "-c", "cp -r /include /src /output/ && echo 'Proto files exported' && sleep infinity"]
+    profiles:
+      - dev
+
+# Usage:
+#
+# Build with proto generation:
+#   docker compose -f docker-compose.integrated.yml build
+#
+# Run backend only:
+#   docker compose -f docker-compose.integrated.yml up backend
+#
+# Run full system (with Kuksa):
+#   docker compose -f docker-compose.integrated.yml --profile full up
+#
+# Export proto files for local development:
+#   docker compose -f docker-compose.integrated.yml --profile dev up proto-export
+#   docker cp proto-export:/output/. ./backend/generated/

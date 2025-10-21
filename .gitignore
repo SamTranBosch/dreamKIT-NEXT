@@ -1,0 +1,8 @@
+*/build/
+*.o
+*.d
+*.make
+*.ma
+*.vscode
+.vssclient_history
+*.pyc

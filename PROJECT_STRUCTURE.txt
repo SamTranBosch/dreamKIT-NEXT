@@ -1,0 +1,59 @@
+.
+├── backend
+│   ├── config
+│   │   └── server_config.yaml
+│   ├── src
+│   │   ├── hal
+│   │   ├── kuksa
+│   │   ├── multimedia
+│   │   ├── projection
+│   │   ├── security
+│   │   ├── server
+│   │   ├── utils
+│   │   └── main.cpp
+│   ├── tests
+│   │   ├── integration
+│   │   ├── mocks
+│   │   └── unit
+│   ├── CMakeLists.txt
+│   └── Dockerfile
+├── docs
+│   └── GETTING_STARTED.md
+├── frontend
+│   ├── qml
+│   │   ├── animations
+│   │   ├── components
+│   │   ├── screens
+│   │   ├── theme
+│   │   └── main.qml
+│   ├── resources
+│   │   ├── fonts
+│   │   ├── icons
+│   │   ├── images
+│   │   ├── models
+│   │   └── shaders
+│   ├── src
+│   │   ├── controllers
+│   │   ├── grpc
+│   │   ├── models
+│   │   ├── utils
+│   │   ├── application.cpp
+│   │   ├── application.h
+│   │   └── main.cpp
+│   ├── tests
+│   │   ├── integration
+│   │   └── unit
+│   ├── CMakeLists.txt
+│   └── Dockerfile
+├── proto
+│   └── services.proto
+├── scripts
+│   └── build.sh
+├── docker-compose.yml
+├── IMPLEMENTATION_SUMMARY.md
+├── PROJECT_README.md
+├── PROJECT_STRUCTURE.txt
+├── README.md
+└── REQUIREMENTS_DETAILED.md
+
+38 directories, 19 files

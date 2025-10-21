@@ -1,0 +1,799 @@
+// automotive IVI gRPC Service Definitions
+// Version: 3.0
+
+syntax = "proto3";
+
+package automotive.api;
+
+// ==============================================================================
+// CORE SERVICES
+// ==============================================================================
+
+// Service for managing available features and their states
+service FeatureService {
+  // Get a list of all available features
+  rpc GetFeatures(Empty) returns (FeatureList);
+
+  // Enable or disable a specific feature
+  rpc ToggleFeature(FeatureToggleRequest) returns (FeatureState);
+
+  // Subscribe to feature state changes
+  rpc SubscribeFeatureUpdates(Empty) returns (stream FeatureState);
+}
+
+// Service for handling camera video streams
+service CameraService {
+  // Request the reverse camera video stream (server streaming)
+  rpc StreamReverseCamera(CameraStreamRequest) returns (stream VideoFrame);
+
+  // Get available cameras
+  rpc GetCameras(Empty) returns (CameraList);
+
+  // Configure camera parameters
+  rpc ConfigureCamera(CameraConfig) returns (CameraStatus);
+}
+
+// Service for vehicle data and HVAC control
+service VehicleDataService {
+  // Subscribe to real-time vehicle state updates (speed, RPM, etc.)
+  rpc SubscribeVehicleState(Empty) returns (stream VehicleState);
+
+  // Send HVAC control commands
+  rpc SetHvacCommand(HvacCommand) returns (HvacResponse);
+
+  // Subscribe to HVAC state changes
+  rpc SubscribeHvacState(Empty) returns (stream HvacState);
+
+  // Control vehicle lights (if permitted)
+  rpc SetLightCommand(LightCommand) returns (LightResponse);
+}
+
+// ==============================================================================
+// MULTIMEDIA SERVICES
+// ==============================================================================
+
+// Service for multimedia playback and management
+service MultimediaService {
+  // Get available media sources (USB, Bluetooth, Radio, etc.)
+  rpc GetMediaSources(Empty) returns (MediaSourceList);
+
+  // Browse files/folders on a specific media source
+  rpc Browse(BrowseRequest) returns (MediaItemList);
+
+  // Control playback (play, pause, next, previous, seek)
+  rpc PlaybackControl(PlaybackCommand) returns (PlaybackResponse);
+
+  // Subscribe to playback state changes
+  rpc SubscribePlaybackState(Empty) returns (stream PlaybackState);
+
+  // Get media metadata
+  rpc GetMetadata(MetadataRequest) returns (MediaMetadata);
+
+  // Search media library
+  rpc SearchMedia(SearchRequest) returns (SearchResults);
+}
+
+// Service for Bluetooth connectivity
+service BluetoothService {
+  // Scan for available devices
+  rpc ScanDevices(ScanRequest) returns (stream BluetoothDevice);
+
+  // Pair with a device
+  rpc PairDevice(PairRequest) returns (PairResponse);
+
+  // Connect/disconnect a device
+  rpc ConnectDevice(ConnectRequest) returns (ConnectResponse);
+
+  // Get paired devices
+  rpc GetPairedDevices(Empty) returns (BluetoothDeviceList);
+
+  // Subscribe to device events (connected, disconnected, metadata)
+  rpc SubscribeDeviceEvents(Empty) returns (stream BluetoothEvent);
+}
+
+// Service for radio functionality
+service RadioService {
+  // Tune to a specific frequency
+  rpc TuneFrequency(FrequencyRequest) returns (RadioStatus);
+
+  // Seek next/previous station
+  rpc SeekStation(SeekRequest) returns (RadioStatus);
+
+  // Save/load presets
+  rpc ManagePresets(PresetRequest) returns (PresetResponse);
+
+  // Get current radio state
+  rpc GetRadioState(Empty) returns (RadioState);
+
+  // Subscribe to RDS/RDBS data
+  rpc SubscribeRDSData(Empty) returns (stream RDSData);
+}
+
+// ==============================================================================
+// PROJECTION SERVICES
+// ==============================================================================
+
+// Service for phone projection (CarPlay/Android Auto)
+service ProjectionService {
+  // Subscribe to projection status (connected, disconnected, active)
+  rpc SubscribeProjectionStatus(Empty) returns (stream ProjectionStatus);
+
+  // Stream video from an active projection session
+  rpc StreamProjectionVideo(Empty) returns (stream VideoFrame);
+
+  // Send touch/input events from UI to the phone
+  rpc SendInputEvent(InputEvent) returns (InputEventResponse);
+
+  // Control projection session
+  rpc ControlSession(SessionControlRequest) returns (SessionControlResponse);
+
+  // Get available projection-capable devices
+  rpc GetProjectionDevices(Empty) returns (ProjectionDeviceList);
+}
+
+// ==============================================================================
+// STREAMING SERVICES
+// ==============================================================================
+
+// Service for third-party streaming apps (YouTube, Netflix)
+service StreamingService {
+  // Get available streaming apps
+  rpc GetStreamingApps(Empty) returns (StreamingAppList);
+
+  // Launch a streaming app
+  rpc LaunchApp(LaunchAppRequest) returns (LaunchAppResponse);
+
+  // Subscribe to safety interlock status (speed-based video restriction)
+  rpc SubscribeSafetyInterlock(Empty) returns (stream SafetyInterlockState);
+}
+
+// ==============================================================================
+// SYSTEM SERVICES
+// ==============================================================================
+
+// Service for system configuration and health
+service SystemService {
+  // Get system health status
+  rpc GetHealthStatus(Empty) returns (HealthStatus);
+
+  // Update system configuration
+  rpc UpdateConfig(ConfigUpdateRequest) returns (ConfigUpdateResponse);
+
+  // Subscribe to system logs (for debugging)
+  rpc SubscribeLogs(LogSubscriptionRequest) returns (stream LogEntry);
+
+  // Restart specific services
+  rpc RestartService(RestartServiceRequest) returns (RestartServiceResponse);
+}
+
+// ==============================================================================
+// MESSAGE DEFINITIONS
+// ==============================================================================
+
+// --- Common Messages ---
+
+message Empty {}
+
+message Timestamp {
+  int64 seconds = 1;
+  int32 nanos = 2;
+}
+
+// --- Feature Messages ---
+
+message Feature {
+  string id = 1;              // e.g., "reverse_camera", "hvac", "carplay"
+  string name = 2;            // Display name
+  string description = 3;
+  bool enabled = 4;
+  bool available = 5;         // Hardware/software availability
+  string icon = 6;            // Icon identifier
+  int32 priority = 7;         // Display priority (for sorting)
+}
+
+message FeatureList {
+  repeated Feature features = 1;
+}
+
+message FeatureToggleRequest {
+  string feature_id = 1;
+  bool enable = 2;
+}
+
+message FeatureState {
+  string feature_id = 1;
+  bool enabled = 2;
+  Timestamp timestamp = 3;
+}
+
+// --- Camera Messages ---
+
+message CameraStreamRequest {
+  string camera_id = 1;       // e.g., "reverse", "front", "side_left"
+  string quality = 2;         // "low", "medium", "high"
+}
+
+message VideoFrame {
+  bytes data = 1;             // Compressed frame data (MJPEG, H.264)
+  int64 timestamp_us = 2;     // Microsecond timestamp
+  int32 width = 3;
+  int32 height = 4;
+  string format = 5;          // "MJPEG", "H264", "RAW_RGB"
+  int32 sequence = 6;         // Frame sequence number
+}
+
+message CameraInfo {
+  string id = 1;
+  string name = 2;
+  string device_path = 3;     // e.g., "/dev/video0"
+  repeated string supported_formats = 4;
+  bool is_active = 5;
+}
+
+message CameraList {
+  repeated CameraInfo cameras = 1;
+}
+
+message CameraConfig {
+  string camera_id = 1;
+  int32 width = 2;
+  int32 height = 3;
+  int32 fps = 4;
+  string format = 5;
+}
+
+message CameraStatus {
+  bool success = 1;
+  string message = 2;
+}
+
+// --- Vehicle Data Messages ---
+
+message VehicleState {
+  float speed_kmh = 1;
+  float engine_rpm = 2;
+  float fuel_level_percent = 3;
+  float coolant_temp_celsius = 4;
+  float steering_angle_deg = 5;
+  string gear = 6;            // "P", "R", "N", "D", "1", "2", etc.
+  bool parking_brake = 7;
+  float vehicle_speed_kmh = 8; // For safety interlock
+
+  // Lights state
+  LightsState lights = 9;
+
+  // Doors state
+  DoorsState doors = 10;
+
+  // Battery state
+  float battery_voltage = 11;
+
+  Timestamp timestamp = 12;
+}
+
+message LightsState {
+  bool headlights_on = 1;
+  bool high_beam_on = 2;
+  bool fog_lights_on = 3;
+  bool hazard_lights_on = 4;
+  bool left_turn_signal = 5;
+  bool right_turn_signal = 6;
+}
+
+message DoorsState {
+  bool driver_door_open = 1;
+  bool passenger_door_open = 2;
+  bool rear_left_door_open = 3;
+  bool rear_right_door_open = 4;
+  bool trunk_open = 5;
+  bool hood_open = 6;
+}
+
+message HvacCommand {
+  optional int32 target_fan_speed_percent = 1;  // 0-100
+  optional float target_temp_celsius = 2;        // Driver zone
+  optional float target_temp_celsius_passenger = 3;
+  optional bool ac_enabled = 4;
+  optional bool recirculation_enabled = 5;
+  optional string airflow_mode = 6;             // "face", "feet", "windshield", "auto"
+  optional bool rear_defrost = 7;
+  optional bool front_defrost = 8;
+}
+
+message HvacResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+message HvacState {
+  float current_temp_celsius = 1;
+  float target_temp_celsius = 2;
+  int32 fan_speed_percent = 3;
+  bool ac_enabled = 4;
+  bool recirculation_enabled = 5;
+  string airflow_mode = 6;
+  bool rear_defrost = 7;
+  bool front_defrost = 8;
+  Timestamp timestamp = 9;
+}
+
+message LightCommand {
+  optional bool headlights = 1;
+  optional bool high_beam = 2;
+  optional bool fog_lights = 3;
+  optional bool hazard_lights = 4;
+}
+
+message LightResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+// --- Multimedia Messages ---
+
+message MediaSource {
+  string id = 1;              // e.g., "usb-1", "bt-AA:BB:CC:DD:EE:FF", "fm-radio"
+  string name = 2;            // "USB Drive", "John's iPhone", "FM Radio"
+  SourceType type = 3;
+  bool is_connected = 4;
+  int64 capacity_bytes = 5;   // For storage devices
+
+  enum SourceType {
+    USB = 0;
+    BLUETOOTH = 1;
+    FM_RADIO = 2;
+    AM_RADIO = 3;
+    STREAMING = 4;
+    AUX = 5;
+  }
+}
+
+message MediaSourceList {
+  repeated MediaSource sources = 1;
+}
+
+message BrowseRequest {
+  string source_id = 1;
+  string path = 2;            // Directory path (for USB)
+  int32 offset = 3;           // For pagination
+  int32 limit = 4;
+}
+
+message MediaItem {
+  string id = 1;
+  string name = 2;
+  MediaItemType type = 3;
+  string path = 4;
+  int64 size_bytes = 5;
+  int32 duration_seconds = 6; // For audio/video
+  string mime_type = 7;       // "audio/mpeg", "video/mp4", etc.
+
+  // Metadata
+  string artist = 8;
+  string album = 9;
+  string title = 10;
+  bytes album_art = 11;       // Thumbnail image data
+
+  enum MediaItemType {
+    FOLDER = 0;
+    AUDIO = 1;
+    VIDEO = 2;
+    IMAGE = 3;
+    UNKNOWN = 4;
+  }
+}
+
+message MediaItemList {
+  repeated MediaItem items = 1;
+  int32 total_count = 2;
+}
+
+message PlaybackCommand {
+  PlaybackAction action = 1;
+  optional string media_item_id = 2; // For PLAY action
+  optional int32 seek_position_ms = 3; // For SEEK action
+  optional bool shuffle = 4;
+  optional string repeat_mode = 5;    // "off", "one", "all"
+
+  enum PlaybackAction {
+    PLAY = 0;
+    PAUSE = 1;
+    STOP = 2;
+    NEXT = 3;
+    PREVIOUS = 4;
+    SEEK = 5;
+    SET_SHUFFLE = 6;
+    SET_REPEAT = 7;
+  }
+}
+
+message PlaybackResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+message PlaybackState {
+  PlaybackStatus status = 1;
+  MediaItem current_item = 2;
+  int32 position_ms = 3;
+  int32 duration_ms = 4;
+  bool shuffle = 5;
+  string repeat_mode = 6;
+  float volume = 7;           // 0.0 - 1.0
+  string source_id = 8;
+  Timestamp timestamp = 9;
+
+  enum PlaybackStatus {
+    STOPPED = 0;
+    PLAYING = 1;
+    PAUSED = 2;
+    BUFFERING = 3;
+  }
+}
+
+message MetadataRequest {
+  string media_item_id = 1;
+}
+
+message MediaMetadata {
+  string title = 1;
+  string artist = 2;
+  string album = 3;
+  string genre = 4;
+  int32 year = 5;
+  int32 track_number = 6;
+  int32 duration_seconds = 7;
+  bytes album_art = 8;
+  int32 bitrate_kbps = 9;
+  string codec = 10;
+}
+
+message SearchRequest {
+  string query = 1;
+  repeated MediaItem.MediaItemType types = 2; // Filter by type
+  string source_id = 3;       // Optional: search specific source
+  int32 limit = 4;
+}
+
+message SearchResults {
+  repeated MediaItem items = 1;
+  int32 total_count = 2;
+}
+
+// --- Bluetooth Messages ---
+
+message ScanRequest {
+  int32 duration_seconds = 1; // Scan duration
+}
+
+message BluetoothDevice {
+  string address = 1;         // MAC address
+  string name = 2;
+  int32 rssi = 3;             // Signal strength
+  bool paired = 4;
+  bool connected = 5;
+  repeated string profiles = 6; // "A2DP", "AVRCP", "HFP", etc.
+  DeviceType device_type = 7;
+
+  enum DeviceType {
+    UNKNOWN = 0;
+    PHONE = 1;
+    HEADSET = 2;
+    CAR_KIT = 3;
+    COMPUTER = 4;
+  }
+}
+
+message BluetoothDeviceList {
+  repeated BluetoothDevice devices = 1;
+}
+
+message PairRequest {
+  string device_address = 1;
+  optional string pin = 2;
+}
+
+message PairResponse {
+  bool success = 1;
+  string message = 2;
+  bool requires_confirmation = 3;
+  string confirmation_code = 4;
+}
+
+message ConnectRequest {
+  string device_address = 1;
+  bool connect = 2;           // true: connect, false: disconnect
+}
+
+message ConnectResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+message BluetoothEvent {
+  EventType type = 1;
+  BluetoothDevice device = 2;
+  MediaMetadata metadata = 3; // For A2DP track changes
+  Timestamp timestamp = 4;
+
+  enum EventType {
+    DEVICE_DISCOVERED = 0;
+    DEVICE_CONNECTED = 1;
+    DEVICE_DISCONNECTED = 2;
+    TRACK_CHANGED = 3;
+    PAIRING_REQUESTED = 4;
+  }
+}
+
+// --- Radio Messages ---
+
+// Global enum for radio bands (used across multiple messages)
+enum RadioBand {
+  FM = 0;
+  AM = 1;
+}
+
+message FrequencyRequest {
+  float frequency_mhz = 1;
+  RadioBand band = 2;
+}
+
+message SeekRequest {
+  SeekDirection direction = 1;
+  RadioBand band = 2;
+
+  enum SeekDirection {
+    UP = 0;
+    DOWN = 1;
+  }
+}
+
+message RadioStatus {
+  bool success = 1;
+  RadioState state = 2;
+}
+
+message RadioState {
+  float frequency_mhz = 1;
+  RadioBand band = 2;
+  int32 signal_strength = 3;  // 0-100
+  bool stereo = 4;
+  string station_name = 5;    // From RDS
+  Timestamp timestamp = 6;
+}
+
+message PresetRequest {
+  PresetAction action = 1;
+  int32 preset_number = 2;    // 1-10
+  optional float frequency_mhz = 3;
+  optional RadioBand band = 4;
+
+  enum PresetAction {
+    SAVE = 0;
+    LOAD = 1;
+    DELETE = 2;
+    LIST = 3;
+  }
+}
+
+message Preset {
+  int32 number = 1;
+  float frequency_mhz = 2;
+  RadioBand band = 3;
+  string name = 4;
+}
+
+message PresetResponse {
+  bool success = 1;
+  repeated Preset presets = 2;
+}
+
+message RDSData {
+  string station_name = 1;
+  string program_type = 2;
+  string radio_text = 3;
+  Timestamp timestamp = 4;
+}
+
+// --- Projection Messages ---
+
+message ProjectionStatus {
+  ProjectionType active_type = 1;
+  string device_name = 2;
+  string device_id = 3;
+  bool is_active = 4;
+  ConnectionMethod connection = 5;
+  ProjectionState state = 6;
+  Timestamp timestamp = 7;
+
+  enum ProjectionType {
+    NONE = 0;
+    ANDROID_AUTO = 1;
+    APPLE_CARPLAY = 2;
+  }
+
+  enum ConnectionMethod {
+    DISCONNECTED = 0;
+    USB = 1;
+    WIFI = 2;
+  }
+
+  enum ProjectionState {
+    IDLE = 0;
+    CONNECTING = 1;
+    AUTHENTICATING = 2;
+    ACTIVE = 3;
+    ERROR = 4;
+  }
+}
+
+message InputEvent {
+  EventType type = 1;
+  int32 x = 2;
+  int32 y = 3;
+  int64 timestamp_us = 4;
+
+  enum EventType {
+    TOUCH_DOWN = 0;
+    TOUCH_UP = 1;
+    TOUCH_MOVE = 2;
+    TOUCH_CANCEL = 3;
+  }
+}
+
+message InputEventResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+message SessionControlRequest {
+  SessionAction action = 1;
+  optional string device_id = 2;
+
+  enum SessionAction {
+    START = 0;
+    STOP = 1;
+    PAUSE = 2;
+    RESUME = 3;
+  }
+}
+
+message SessionControlResponse {
+  bool success = 1;
+  string message = 2;
+  ProjectionStatus status = 3;
+}
+
+message ProjectionDevice {
+  string id = 1;
+  string name = 2;
+  ProjectionType type = 3;
+  bool is_available = 4;
+  ConnectionMethod connection = 5;
+
+  enum ProjectionType {
+    ANDROID_AUTO = 0;
+    APPLE_CARPLAY = 1;
+  }
+
+  enum ConnectionMethod {
+    USB = 0;
+    WIFI = 1;
+  }
+}
+
+message ProjectionDeviceList {
+  repeated ProjectionDevice devices = 1;
+}
+
+// --- Streaming Messages ---
+
+message StreamingApp {
+  string id = 1;              // "youtube", "netflix", "spotify"
+  string name = 2;
+  string icon_url = 3;
+  bool is_available = 4;
+  bool requires_login = 5;
+}
+
+message StreamingAppList {
+  repeated StreamingApp apps = 1;
+}
+
+message LaunchAppRequest {
+  string app_id = 1;
+  optional string initial_url = 2;
+}
+
+message LaunchAppResponse {
+  bool success = 1;
+  string message = 2;
+  string session_id = 3;
+}
+
+message SafetyInterlockState {
+  bool video_allowed = 1;
+  float current_speed_kmh = 2;
+  float threshold_speed_kmh = 3;
+  string message = 4;         // Message to display to user
+  Timestamp timestamp = 5;
+}
+
+// --- System Messages ---
+
+message HealthStatus {
+  ServiceHealth grpc_server = 1;
+  ServiceHealth kuksa_connection = 2;
+  ServiceHealth camera_hal = 3;
+  ServiceHealth audio_hal = 4;
+  ServiceHealth bluetooth_hal = 5;
+  ServiceHealth usb_hal = 6;
+  int32 uptime_seconds = 7;
+  float cpu_usage_percent = 8;
+  float memory_usage_mb = 9;
+  Timestamp timestamp = 10;
+}
+
+message ServiceHealth {
+  string service_name = 1;
+  HealthState state = 2;
+  string message = 3;
+  Timestamp last_check = 4;
+
+  enum HealthState {
+    UNKNOWN = 0;
+    HEALTHY = 1;
+    DEGRADED = 2;
+    UNHEALTHY = 3;
+  }
+}
+
+message ConfigUpdateRequest {
+  string config_key = 1;
+  string config_value = 2;
+}
+
+message ConfigUpdateResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+message LogSubscriptionRequest {
+  LogLevel min_level = 1;
+  optional string service_filter = 2;
+
+  enum LogLevel {
+    TRACE = 0;
+    DEBUG = 1;
+    INFO = 2;
+    WARNING = 3;
+    ERROR = 4;
+    CRITICAL = 5;
+  }
+}
+
+message LogEntry {
+  LogLevel level = 1;
+  string service = 2;
+  string message = 3;
+  Timestamp timestamp = 4;
+  map<string, string> metadata = 5;
+
+  enum LogLevel {
+    TRACE = 0;
+    DEBUG = 1;
+    INFO = 2;
+    WARNING = 3;
+    ERROR = 4;
+    CRITICAL = 5;
+  }
+}
+
+message RestartServiceRequest {
+  string service_name = 1;
+}
+
+message RestartServiceResponse {
+  bool success = 1;
+  string message = 2;
+}

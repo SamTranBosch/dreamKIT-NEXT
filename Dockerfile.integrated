@@ -1,0 +1,145 @@
+# Integrated Multi-Stage Dockerfile for dreamKIT
+# Stage 1: Proto Builder - Generate gRPC/Protobuf libraries
+# Stage 2: Backend Builder - Build C++ backend with proto libraries
+# Stage 3: Backend Runtime - Minimal runtime image
+
+# ============================================================================
+# STAGE 1: Proto Builder
+# ============================================================================
+FROM ubuntu:22.04 AS proto-builder
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y \
+    build-essential \
+    cmake \
+    git \
+    wget \
+    autoconf \
+    libtool \
+    pkg-config \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install protobuf 3.21.12
+WORKDIR /tmp/protobuf
+RUN wget -q https://github.com/protocolbuffers/protobuf/releases/download/v21.12/protobuf-cpp-3.21.12.tar.gz && \
+    tar -xzf protobuf-cpp-3.21.12.tar.gz && \
+    cd protobuf-3.21.12 && \
+    ./configure --prefix=/usr/local && \
+    make -j$(nproc) && \
+    make install && \
+    ldconfig
+
+# Install gRPC 1.54.0
+WORKDIR /tmp/grpc
+RUN git clone --recurse-submodules -b v1.54.0 --depth 1 https://github.com/grpc/grpc . && \
+    mkdir -p cmake/build && cd cmake/build && \
+    cmake -DgRPC_INSTALL=ON \
+          -DgRPC_BUILD_TESTS=OFF \
+          -DgRPC_PROTOBUF_PROVIDER=package \
+          -DCMAKE_INSTALL_PREFIX=/usr/local \
+          ../.. && \
+    make -j$(nproc) && \
+    make install && \
+    ldconfig
+
+# Generate proto files
+WORKDIR /proto-gen
+COPY proto/services.proto ./
+
+RUN protoc --cpp_out=. --grpc_out=. \
+    --plugin=protoc-gen-grpc=$(which grpc_cpp_plugin) \
+    services.proto && \
+    ls -la && \
+    echo "✅ Proto files generated successfully"
+
+# Create distribution
+RUN mkdir -p /proto-dist/{include,src,lib} && \
+    cp *.pb.h *.grpc.pb.h /proto-dist/include/ && \
+    cp *.pb.cc *.grpc.pb.cc /proto-dist/src/ && \
+    cp /usr/local/lib/lib*.so* /proto-dist/lib/ 2>/dev/null || true
+
+# ============================================================================
+# STAGE 2: Backend Builder
+# ============================================================================
+FROM ubuntu:22.04 AS backend-builder
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y \
+    build-essential \
+    cmake \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy proto libraries from proto-builder
+COPY --from=proto-builder /proto-dist /proto-dist
+COPY --from=proto-builder /usr/local/lib/libproto*.so* /usr/local/lib/
+COPY --from=proto-builder /usr/local/lib/libgrpc*.so* /usr/local/lib/
+COPY --from=proto-builder /usr/local/lib/libabsl*.so* /usr/local/lib/
+COPY --from=proto-builder /usr/local/lib/libaddress_sorting*.so* /usr/local/lib/
+COPY --from=proto-builder /usr/local/lib/libre2*.so* /usr/local/lib/
+COPY --from=proto-builder /usr/local/lib/libupb*.so* /usr/local/lib/
+COPY --from=proto-builder /usr/local/include/google /usr/local/include/google
+COPY --from=proto-builder /usr/local/include/grpc* /usr/local/include/
+
+RUN ldconfig
+
+# Build backend
+WORKDIR /build
+COPY backend/src ./src
+COPY backend/CMakeLists.txt ./
+
+# Update CMakeLists to use proto libraries
+RUN mkdir build && cd build && \
+    cmake -DCMAKE_BUILD_TYPE=Release \
+          -DPROTO_DIST_DIR=/proto-dist \
+          .. && \
+    make -j$(nproc) && \
+    echo "✅ Backend built successfully"
+
+# ============================================================================
+# STAGE 3: Backend Runtime
+# ============================================================================
+FROM ubuntu:22.04 AS backend-runtime
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y \
+    libstdc++6 \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy proto libraries
+COPY --from=proto-builder /usr/local/lib/*.so* /usr/local/lib/
+RUN ldconfig
+
+# Copy backend executable
+COPY --from=backend-builder /build/build/dreamkit-backend /usr/local/bin/
+
+# Copy configuration
+COPY backend/config /etc/dreamkit
+
+# Create non-root user
+RUN useradd -m -u 1000 -s /bin/bash dreamkit && \
+    mkdir -p /var/log/dreamkit && \
+    chown -R dreamkit:dreamkit /var/log/dreamkit
+
+USER dreamkit
+WORKDIR /home/dreamkit
+
+# Expose gRPC port
+EXPOSE 50051
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD pgrep -f dreamkit-backend || exit 1
+
+# Run
+ENTRYPOINT ["/usr/local/bin/dreamkit-backend"]
+CMD ["/etc/dreamkit/server_config.yaml"]
+
+# ============================================================================
+# STAGE 4: Proto Distribution (for local development)
+# ============================================================================
+FROM scratch AS proto-dist
+COPY --from=proto-builder /proto-dist /

@@ -1,0 +1,166 @@
+# dreamKIT IVI System Docker Compose Configuration
+# Version: 1.0.0
+# Platform: NVIDIA Jetson Orin (ARM64)
+
+version: '3.8'
+
+networks:
+  ivi-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
+
+volumes:
+  kuksa-data:
+  logs:
+
+services:
+  # Kuksa Databroker - Vehicle Signal Server
+  kuksa-databroker:
+    image: ghcr.io/eclipse-kuksa/kuksa-databroker:latest
+    container_name: kuksa-databroker
+    restart: unless-stopped
+    networks:
+      ivi-network:
+        ipv4_address: 172.20.0.30
+    ports:
+      - "55555:55555"
+    volumes:
+      - kuksa-data:/data
+    environment:
+      - RUST_LOG=info
+    command:
+      - "--address=0.0.0.0"
+      - "--port=55555"
+      - "--metadata=/data/vss.json"
+    healthcheck:
+      test: ["CMD", "grpc_health_probe", "-addr=localhost:55555"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # Backend - C++ gRPC Server
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      args:
+        - BUILDKIT_INLINE_CACHE=1
+    image: dreamkit/backend:latest
+    container_name: dreamkit-backend
+    restart: unless-stopped
+    depends_on:
+      kuksa-databroker:
+        condition: service_healthy
+    networks:
+      ivi-network:
+        ipv4_address: 172.20.0.20
+    ports:
+      - "50051:50051"
+    volumes:
+      - ./backend/config:/etc/dreamkit:ro
+      - logs:/var/log/dreamkit
+      - /dev:/dev  # Hardware access
+    devices:
+      - /dev/video0:/dev/video0  # Camera
+      - /dev/snd:/dev/snd        # Audio
+    privileged: true  # Required for hardware access (reduce in production)
+    environment:
+      - GRPC_SERVER_HOST=0.0.0.0
+      - GRPC_SERVER_PORT=50051
+      - KUKSA_HOST=kuksa-databroker
+      - KUKSA_PORT=55555
+      - LOG_LEVEL=info
+      - ENABLE_TLS=false
+    healthcheck:
+      test: ["CMD", "grpc_health_probe", "-addr=localhost:50051"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    labels:
+      - "com.dreamkit.service=backend"
+      - "com.dreamkit.version=1.0.0"
+
+  # Frontend - Qt6/QML UI
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        - BUILDKIT_INLINE_CACHE=1
+    image: dreamkit/frontend:latest
+    container_name: dreamkit-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      ivi-network:
+        ipv4_address: 172.20.0.10
+    ports:
+      - "8080:8080"  # Optional web UI port
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+      - /dev:/dev
+    devices:
+      - /dev/dri:/dev/dri  # GPU access for rendering
+    privileged: true
+    environment:
+      - DISPLAY=${DISPLAY:-:0}
+      - QT_QPA_PLATFORM=eglfs
+      - QT_QPA_EGLFS_INTEGRATION=eglfs_kms
+      - QT_QPA_EGLFS_ALWAYS_SET_MODE=1
+      - QT_QUICK_CONTROLS_STYLE=Material
+      - QT_QUICK_CONTROLS_MATERIAL_THEME=Dark
+      - BACKEND_ADDRESS=backend:50051
+      - WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-wayland-0}
+    healthcheck:
+      test: ["CMD", "pgrep", "-f", "dreamkit-frontend"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    labels:
+      - "com.dreamkit.service=frontend"
+      - "com.dreamkit.version=1.0.0"
+
+  # Optional: Prometheus for monitoring (development/debugging)
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    restart: unless-stopped
+    profiles:
+      - monitoring
+    networks:
+      - ivi-network
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+    labels:
+      - "com.dreamkit.service=monitoring"
+
+  # Optional: Grafana for visualization (development/debugging)
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    restart: unless-stopped
+    profiles:
+      - monitoring
+    networks:
+      - ivi-network
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=dev12345
+      - GF_USERS_ALLOW_SIGN_UP=false
+    depends_on:
+      - prometheus
+    labels:
+      - "com.dreamkit.service=monitoring"

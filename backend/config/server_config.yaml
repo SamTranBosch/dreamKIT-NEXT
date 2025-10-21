@@ -1,0 +1,158 @@
+# dreamKIT Backend Server Configuration
+# Version: 1.0.0
+
+server:
+  host: "0.0.0.0"
+  port: 50051
+
+  # TLS/mTLS Configuration
+  tls:
+    enabled: false
+    cert_path: "/etc/dreamkit/certs/server.crt"
+    key_path: "/etc/dreamkit/certs/server.key"
+    ca_path: "/etc/dreamkit/certs/ca.crt"
+
+  # Performance tuning
+  max_concurrent_streams: 100
+  max_receive_message_size_mb: 16
+  max_send_message_size_mb: 16
+  keepalive_time_ms: 60000
+  keepalive_timeout_ms: 20000
+
+# Kuksa Databroker Configuration
+kuksa:
+  host: "kuksa-databroker"
+  port: 55555
+  tls_enabled: false
+  reconnect_interval_ms: 5000
+  max_reconnect_attempts: 10
+
+# Hardware Abstraction Layer Configuration
+hal:
+  # Camera Configuration
+  camera:
+    reverse:
+      device: "/dev/video0"
+      width: 1280
+      height: 720
+      fps: 30
+      format: "MJPEG"
+    front:
+      device: "/dev/video1"
+      width: 1920
+      height: 1080
+      fps: 30
+      format: "H264"
+
+  # Audio Configuration
+  audio:
+    backend: "pulse"  # pulse, alsa
+    sample_rate: 48000
+    channels: 2
+    buffer_size: 1024
+
+  # Bluetooth Configuration
+  bluetooth:
+    adapter: "hci0"
+    discoverable: true
+    pairable: true
+    scan_timeout_s: 30
+
+  # USB Configuration
+  usb:
+    auto_mount: true
+    mount_point: "/media/usb"
+    supported_filesystems:
+      - "vfat"
+      - "ntfs"
+      - "ext4"
+
+  # Radio Configuration
+  radio:
+    device: "/dev/radio0"
+    fm:
+      min_frequency: 87.5
+      max_frequency: 108.0
+      default_frequency: 95.5
+    am:
+      min_frequency: 530.0
+      max_frequency: 1710.0
+      default_frequency: 1000.0
+
+# Multimedia Configuration
+multimedia:
+  supported_audio_formats:
+    - "mp3"
+    - "flac"
+    - "aac"
+    - "wav"
+    - "ogg"
+  supported_video_formats:
+    - "mp4"
+    - "mkv"
+    - "avi"
+    - "mov"
+  thumbnail_cache_size_mb: 100
+  metadata_cache_enabled: true
+
+# Projection Configuration
+projection:
+  carplay:
+    enabled: true
+    wifi_enabled: false  # Requires additional network setup
+    usb_enabled: true
+  android_auto:
+    enabled: true
+    wifi_enabled: false
+    usb_enabled: true
+  video:
+    codec: "H264"
+    max_bitrate_mbps: 10
+    hardware_decode: true
+
+# Streaming Services Configuration
+streaming:
+  youtube:
+    enabled: true
+    api_key: ""  # Optional for enhanced features
+  netflix:
+    enabled: false  # Requires DRM setup
+    widevine_enabled: false
+  safety_interlock:
+    enabled: true
+    max_speed_kmh: 5.0
+    audio_continues: true
+
+# System Configuration
+system:
+  log_level: "info"  # trace, debug, info, warning, error, critical
+  log_to_file: true
+  log_file_path: "/var/log/dreamkit/backend.log"
+  log_max_size_mb: 50
+  log_max_files: 5
+
+  # Health check configuration
+  health_check:
+    enabled: true
+    interval_ms: 5000
+
+  # Thread pool configuration
+  thread_pool:
+    min_threads: 4
+    max_threads: 16
+    queue_size: 1000
+
+# Feature Flags
+features:
+  reverse_camera: true
+  hvac_control: true
+  vehicle_dashboard: true
+  3d_model: true
+  multimedia: true
+  bluetooth: true
+  radio: true
+  usb_media: true
+  carplay: true
+  android_auto: true
+  youtube: true
+  netflix: false

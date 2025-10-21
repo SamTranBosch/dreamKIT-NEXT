@@ -1,0 +1,30 @@
+# Simplified Docker Compose for demo/testing
+version: '3.8'
+
+networks:
+  ivi-network:
+    driver: bridge
+
+services:
+  # Backend - C++ Server (Minimal Demo)
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile.simple
+    image: dreamkit/backend:demo
+    container_name: dreamkit-backend
+    restart: unless-stopped
+    networks:
+      - ivi-network
+    ports:
+      - "50051:50051"
+    environment:
+      - LOG_LEVEL=info
+    healthcheck:
+      test: ["CMD", "pgrep", "-f", "dreamkit-backend"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    labels:
+      - "com.dreamkit.service=backend"
+      - "com.dreamkit.version=1.0.0-demo"
