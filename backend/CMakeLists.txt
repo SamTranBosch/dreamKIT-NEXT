@@ -13,8 +13,8 @@ find_package(Threads REQUIRED)
 
 # Check for generated proto files
 set(PROTO_GENERATED_DIR "${CMAKE_CURRENT_SOURCE_DIR}/generated")
-if(EXISTS "${PROTO_GENERATED_DIR}/include/services.pb.h")
-    message(STATUS "✅ Found generated proto files")
+if(EXISTS "${PROTO_GENERATED_DIR}/services.pb.h")
+    message(STATUS "✅ Found generated proto files in ${PROTO_GENERATED_DIR}")
     set(HAVE_PROTO_FILES TRUE)
 
     # Try to find protobuf and grpc libraries
@@ -26,13 +26,14 @@ if(EXISTS "${PROTO_GENERATED_DIR}/include/services.pb.h")
 
     # Look for gRPC libraries
     find_library(GRPC_LIBRARY grpc++)
+    find_library(GRPC_LIBRARY_C grpc)
     find_library(GRPCPP_REFLECTION grpc++_reflection)
     if(GRPC_LIBRARY)
         message(STATUS "✅ Found gRPC: ${GRPC_LIBRARY}")
-        list(APPEND PROTO_LIBS ${GRPC_LIBRARY} ${GRPCPP_REFLECTION})
+        list(APPEND PROTO_LIBS ${GRPC_LIBRARY} ${GRPC_LIBRARY_C} ${GRPCPP_REFLECTION})
     endif()
 else()
-    message(WARNING "⚠️  Generated proto files not found. Run: ./scripts/generate_proto.sh")
+    message(WARNING "⚠️  Generated proto files not found in ${PROTO_GENERATED_DIR}")
     message(STATUS "Building in minimal mode without gRPC support")
     set(HAVE_PROTO_FILES FALSE)
 endif()
@@ -67,13 +68,20 @@ set(SOURCES
     src/security/auth_interceptor.cpp
 )
 
+# Add gRPC service implementations if WITH_GRPC is enabled
+if(WITH_GRPC)
+    list(APPEND SOURCES
+        src/server/services/camera_service_grpc_impl.cpp
+    )
+endif()
+
 # Add proto sources if available
 if(HAVE_PROTO_FILES AND WITH_GRPC)
     list(APPEND SOURCES
-        ${PROTO_GENERATED_DIR}/src/services.pb.cc
-        ${PROTO_GENERATED_DIR}/src/services.grpc.pb.cc
+        ${PROTO_GENERATED_DIR}/services.pb.cc
+        ${PROTO_GENERATED_DIR}/services.grpc.pb.cc
     )
-    message(STATUS "✅ Including gRPC proto implementations")
+    message(STATUS "✅ Including gRPC proto implementations from ${PROTO_GENERATED_DIR}")
 endif()
 
 # Create executable
@@ -89,8 +97,12 @@ target_include_directories(${PROJECT_NAME}
 if(HAVE_PROTO_FILES)
     target_include_directories(${PROJECT_NAME}
         PRIVATE
-            ${PROTO_GENERATED_DIR}/include
+            ${PROTO_GENERATED_DIR}
     )
+    # Add protobuf include directories
+    if(Protobuf_FOUND)
+        target_include_directories(${PROJECT_NAME} PRIVATE ${Protobuf_INCLUDE_DIRS})
+    endif()
 endif()
 
 # Compile definitions

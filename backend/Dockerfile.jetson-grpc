@@ -1,0 +1,92 @@
+# dreamKIT Backend Dockerfile for Jetson Orin with gRPC Support
+# Optimized for NVIDIA Jetson with V4L2 camera support and gRPC
+# Date: 2025-10-21
+
+# Build backend
+FROM ubuntu:22.04 AS builder
+
+# Prevent interactive prompts
+ENV DEBIAN_FRONTEND=noninteractive
+
+# Install build dependencies including protobuf compiler
+RUN apt-get update && apt-get install -y \
+    build-essential \
+    cmake \
+    pkg-config \
+    libv4l-dev \
+    v4l-utils \
+    protobuf-compiler \
+    protobuf-compiler-grpc \
+    libprotobuf-dev \
+    libgrpc++-dev \
+    libgrpc-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# Set working directory
+WORKDIR /build
+
+# Copy proto files
+COPY proto/services.proto ./proto/
+
+# Generate proto files in-container to match system libraries
+RUN mkdir -p generated && \
+    protoc \
+        --experimental_allow_proto3_optional \
+        --grpc_out=./generated \
+        --cpp_out=./generated \
+        -I./proto \
+        --plugin=protoc-gen-grpc=/usr/bin/grpc_cpp_plugin \
+        ./proto/services.proto && \
+    ls -la generated/ && \
+    echo "Proto files generated successfully"
+
+# Copy backend source code
+COPY backend/src/ ./src/
+COPY backend/CMakeLists.txt ./
+COPY backend/config/ ./config/
+
+# Build backend with gRPC enabled
+RUN mkdir -p build && cd build && \
+    cmake -DCMAKE_BUILD_TYPE=Release -DWITH_GRPC=ON .. && \
+    make -j$(nproc)
+
+# Runtime stage
+FROM ubuntu:22.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+# Install runtime dependencies
+RUN apt-get update && apt-get install -y \
+    libv4l-0 \
+    v4l-utils \
+    libprotobuf23 \
+    libgrpc++1 \
+    libgrpc10 \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create non-root user
+RUN useradd -m -u 1000 -s /bin/bash dreamkit && \
+    mkdir -p /etc/dreamkit /var/log/dreamkit && \
+    chown -R dreamkit:dreamkit /etc/dreamkit /var/log/dreamkit
+
+# Copy built binary
+COPY --from=builder /build/build/dreamkit-backend /usr/local/bin/
+COPY --from=builder /build/config/ /etc/dreamkit/
+
+# Add user to video group for camera access
+RUN usermod -a -G video dreamkit
+
+# Switch to non-root user
+USER dreamkit
+WORKDIR /home/dreamkit
+
+# Expose gRPC port
+EXPOSE 50051
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD pgrep -f dreamkit-backend || exit 1
+
+# Entry point
+ENTRYPOINT ["/usr/local/bin/dreamkit-backend"]
+CMD []

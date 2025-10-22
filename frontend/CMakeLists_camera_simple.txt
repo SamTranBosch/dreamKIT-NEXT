@@ -1,0 +1,128 @@
+cmake_minimum_required(VERSION 3.20)
+project(dreamkit-camera-test VERSION 1.0.0 LANGUAGES CXX)
+
+# Set C++ standard
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+# Compiler flags
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall -Wextra")
+set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -g -O0")
+set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -O3")
+
+# Qt configuration
+set(CMAKE_AUTOMOC ON)
+set(CMAKE_AUTORCC ON)
+set(CMAKE_AUTOUIC ON)
+
+# Find Qt6 packages (minimal set for camera display)
+find_package(Qt6 6.2 REQUIRED COMPONENTS
+    Core
+    Gui
+    Qml
+    Quick
+    QuickControls2
+)
+
+# Find other packages
+find_package(Protobuf REQUIRED)
+find_package(Threads REQUIRED)
+
+# Find gRPC using pkg-config
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(GRPC REQUIRED grpc++)
+pkg_check_modules(GRPCPP REQUIRED grpc++)
+
+# Protocol Buffers and gRPC configuration
+option(USE_PREGENERATED_PROTO "Use pre-generated proto files instead of generating at build time" OFF)
+
+if(USE_PREGENERATED_PROTO)
+    # Use pre-generated proto files from Docker build
+    set(GENERATED_PROTOBUF_PATH "${CMAKE_SOURCE_DIR}/../proto/generated")
+    message(STATUS "Using pre-generated proto files from: ${GENERATED_PROTOBUF_PATH}")
+else()
+    # Generate proto files at build time (for local development)
+    set(PROTO_PATH "${CMAKE_SOURCE_DIR}/../proto")
+    set(PROTO_FILES "${PROTO_PATH}/services.proto")
+    set(GENERATED_PROTOBUF_PATH "${CMAKE_BINARY_DIR}/generated")
+
+    file(MAKE_DIRECTORY ${GENERATED_PROTOBUF_PATH})
+
+    # Find protobuf compiler and grpc plugin
+    find_program(PROTOC protoc REQUIRED)
+    find_program(GRPC_CPP_PLUGIN grpc_cpp_plugin REQUIRED)
+
+    # Generate gRPC and Protobuf files
+    add_custom_command(
+        OUTPUT "${GENERATED_PROTOBUF_PATH}/services.pb.cc"
+               "${GENERATED_PROTOBUF_PATH}/services.pb.h"
+               "${GENERATED_PROTOBUF_PATH}/services.grpc.pb.cc"
+               "${GENERATED_PROTOBUF_PATH}/services.grpc.pb.h"
+        COMMAND ${PROTOC}
+        ARGS --grpc_out "${GENERATED_PROTOBUF_PATH}"
+             --cpp_out "${GENERATED_PROTOBUF_PATH}"
+             -I "${PROTO_PATH}"
+             --plugin=protoc-gen-grpc=${GRPC_CPP_PLUGIN}
+             --experimental_allow_proto3_optional
+             "${PROTO_FILES}"
+        DEPENDS "${PROTO_FILES}"
+        COMMENT "Generating proto files from ${PROTO_FILES}"
+    )
+    message(STATUS "Will generate proto files at build time")
+endif()
+
+# Source files (minimal set for camera test)
+set(SOURCES
+    src/main_camera_simple.cpp
+    src/grpc/service_clients/camera_client.cpp
+    src/utils/camera_image_provider.cpp
+    ${GENERATED_PROTOBUF_PATH}/services.pb.cc
+    ${GENERATED_PROTOBUF_PATH}/services.grpc.pb.cc
+)
+
+# Header files
+set(HEADERS
+    src/grpc/service_clients/camera_client.h
+    src/utils/camera_image_provider.h
+)
+
+# QML resources
+set(QML_RESOURCES
+    resources.qrc
+)
+
+# Create executable
+qt_add_executable(${PROJECT_NAME}
+    ${SOURCES}
+    ${HEADERS}
+    ${QML_RESOURCES}
+)
+
+# Include directories
+target_include_directories(${PROJECT_NAME}
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
+        ${GENERATED_PROTOBUF_PATH}
+        ${Protobuf_INCLUDE_DIRS}
+        ${GRPC_INCLUDE_DIRS}
+)
+
+# Link libraries
+target_link_libraries(${PROJECT_NAME}
+    PRIVATE
+        Qt6::Core
+        Qt6::Gui
+        Qt6::Qml
+        Qt6::Quick
+        Qt6::QuickControls2
+        ${GRPC_LIBRARIES}
+        ${Protobuf_LIBRARIES}
+        Threads::Threads
+)
+
+# Deployment
+install(TARGETS ${PROJECT_NAME}
+    BUNDLE DESTINATION .
+    RUNTIME DESTINATION bin
+)

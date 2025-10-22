@@ -1,0 +1,68 @@
+# dreamKIT Backend Dockerfile for Jetson Orin
+# Optimized for NVIDIA Jetson with V4L2 camera support
+# Date: 2025-10-21
+
+FROM ubuntu:20.04 AS builder
+
+# Prevent interactive prompts
+ENV DEBIAN_FRONTEND=noninteractive
+
+# Install build dependencies
+RUN apt-get update && apt-get install -y \
+    build-essential \
+    cmake \
+    pkg-config \
+    libv4l-dev \
+    v4l-utils \
+    && rm -rf /var/lib/apt/lists/*
+
+# Set working directory
+WORKDIR /build
+
+# Copy source code
+COPY backend/src/ ./src/
+COPY backend/CMakeLists.txt ./
+COPY backend/config/ ./config/
+
+# Build backend
+RUN mkdir -p build && cd build && \
+    cmake -DCMAKE_BUILD_TYPE=Release -DWITH_GRPC=OFF .. && \
+    make -j$(nproc)
+
+# Runtime stage
+FROM ubuntu:20.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+# Install runtime dependencies
+RUN apt-get update && apt-get install -y \
+    libv4l-0 \
+    v4l-utils \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create non-root user
+RUN useradd -m -u 1000 -s /bin/bash dreamkit && \
+    mkdir -p /etc/dreamkit /var/log/dreamkit && \
+    chown -R dreamkit:dreamkit /etc/dreamkit /var/log/dreamkit
+
+# Copy built binary
+COPY --from=builder /build/build/dreamkit-backend /usr/local/bin/
+COPY --from=builder /build/config/ /etc/dreamkit/
+
+# Add user to video group for camera access
+RUN usermod -a -G video dreamkit
+
+# Switch to non-root user
+USER dreamkit
+WORKDIR /home/dreamkit
+
+# Expose gRPC port
+EXPOSE 50051
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD pgrep -f dreamkit-backend || exit 1
+
+# Entry point
+ENTRYPOINT ["/usr/local/bin/dreamkit-backend"]
+CMD []

@@ -1,0 +1,39 @@
+// IDL definition for DDS topics
+module camera {
+
+    struct Timestamp {
+        long long seconds;
+        long nanoseconds;
+    };
+
+    enum Encoding {
+        UNKNOWN,
+        RGB8,
+        BGR8,
+        JPEG,
+        PNG
+    };
+
+    struct FrameMetadata {
+        unsigned long frame_id;
+        Timestamp timestamp;
+        string camera_id;
+        unsigned long width;
+        unsigned long height;
+        Encoding encoding;
+    };
+
+    struct CameraFrame {
+        FrameMetadata metadata;
+        sequence<octet> image_data;
+        unsigned long data_size;
+    };
+
+    struct CameraStatus {
+        string camera_id;
+        boolean is_active;
+        Timestamp last_frame_time;
+        unsigned long total_frames;
+        float fps;
+    };
+};

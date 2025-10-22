@@ -1,0 +1,99 @@
+# dreamKIT Frontend Dockerfile - Simplified Camera Test Version
+# For testing camera streaming from backend
+# Date: 2025-10-21
+
+# Stage 1: Get pre-generated proto files
+FROM dreamkit/proto-gen:latest AS proto-files
+
+# Stage 2: Build frontend
+FROM ubuntu:22.04 AS builder
+
+# Prevent interactive prompts
+ENV DEBIAN_FRONTEND=noninteractive
+
+# Install build dependencies (no longer need protobuf-compiler and grpc plugin)
+RUN apt-get update && apt-get install -y \
+    build-essential \
+    cmake \
+    pkg-config \
+    libprotobuf-dev \
+    libgrpc++-dev \
+    libgrpc-dev \
+    qt6-base-dev \
+    qt6-declarative-dev \
+    qml6-module-qtquick \
+    qml6-module-qtquick-window \
+    qml6-module-qtquick-controls \
+    qml6-module-qtquick-layouts \
+    qml6-module-qtquick-templates \
+    qml6-module-qtqml-workerscript \
+    libgl1-mesa-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# Set working directory
+WORKDIR /build
+
+# Copy pre-generated proto files from proto-gen stage
+COPY --from=proto-files /proto/generated/ ./proto/generated/
+
+# Copy frontend source
+COPY frontend/src/ ./frontend/src/
+COPY frontend/qml/ ./frontend/qml/
+COPY frontend/resources.qrc ./frontend/
+COPY frontend/CMakeLists_camera_simple.txt ./frontend/CMakeLists.txt
+
+# Build frontend
+WORKDIR /build/frontend
+RUN mkdir -p build && cd build && \
+    cmake -DCMAKE_BUILD_TYPE=Release -DUSE_PREGENERATED_PROTO=ON .. && \
+    make -j$(nproc)
+
+# Runtime stage
+FROM ubuntu:22.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+# Install runtime dependencies
+RUN apt-get update && apt-get install -y \
+    libprotobuf23 \
+    libgrpc++1 \
+    libgrpc10 \
+    qt6-base-dev \
+    qt6-declarative-dev \
+    qml6-module-qtquick \
+    qml6-module-qtquick-window \
+    qml6-module-qtquick-controls \
+    qml6-module-qtquick-layouts \
+    qml6-module-qtquick-templates \
+    qml6-module-qtqml-workerscript \
+    libgl1 \
+    libgles2 \
+    libegl1 \
+    fontconfig \
+    fonts-dejavu-core \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create non-root user
+RUN useradd -m -u 1000 -s /bin/bash dreamkit && \
+    mkdir -p /home/dreamkit/.config && \
+    chown -R dreamkit:dreamkit /home/dreamkit
+
+# Copy built binary from builder
+COPY --from=builder /build/frontend/build/dreamkit-camera-test /usr/local/bin/
+
+# Switch to non-root user
+USER dreamkit
+WORKDIR /home/dreamkit
+
+# Environment variables for Qt
+# QT_QPA_PLATFORM is now set by docker run -e DISPLAY=:0 (not offscreen)
+ENV QT_QUICK_CONTROLS_STYLE=Material
+ENV QT_QUICK_CONTROLS_MATERIAL_THEME=Dark
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+    CMD pgrep -f dreamkit-camera-test || exit 1
+
+# Entry point
+ENTRYPOINT ["/usr/local/bin/dreamkit-camera-test"]
+CMD ["backend:50051"]

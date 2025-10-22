@@ -1,0 +1,44 @@
+syntax = "proto3";
+
+package camera;
+
+// Timestamp message
+message Timestamp {
+  int64 seconds = 1;
+  int32 nanoseconds = 2;
+}
+
+// Image encoding types
+enum Encoding {
+  UNKNOWN = 0;
+  RGB8 = 1;
+  BGR8 = 2;
+  JPEG = 3;
+  PNG = 4;
+}
+
+// Camera frame metadata
+message FrameMetadata {
+  uint32 frame_id = 1;
+  Timestamp timestamp = 2;
+  string camera_id = 3;
+  uint32 width = 4;
+  uint32 height = 5;
+  Encoding encoding = 6;
+}
+
+// Camera frame message
+message CameraFrame {
+  FrameMetadata metadata = 1;
+  bytes image_data = 2;  // Encoded image data
+  uint32 data_size = 3;  // Size of image data in bytes
+}
+
+// Camera status
+message CameraStatus {
+  string camera_id = 1;
+  bool is_active = 2;
+  Timestamp last_frame_time = 3;
+  uint32 total_frames = 4;
+  float fps = 5;
+}

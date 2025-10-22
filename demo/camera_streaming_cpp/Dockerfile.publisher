@@ -1,0 +1,28 @@
+# Use the CycloneDDS base image
+FROM cyclonedds-base:latest
+
+# Copy source code
+COPY idl/ /app/idl/
+COPY publisher/ /app/publisher/
+COPY CMakeLists.txt /app/
+
+# Build the project
+RUN mkdir -p build && cd build && \
+    cmake .. && \
+    make camera_publisher
+
+# Set environment variables for DDS
+ENV CYCLONEDDS_URI=file:///app/cyclonedds.xml
+
+# Create DDS configuration
+RUN echo '<?xml version="1.0" encoding="UTF-8" ?>\n\
+<CycloneDDS xmlns="https://cdds.io/config" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="https://cdds.io/config https://raw.githubusercontent.com/eclipse-cyclonedds/cyclonedds/master/etc/cyclonedds.xsd">\n\
+    <Domain id="any">\n\
+        <General>\n\
+            <NetworkInterfaceAddress>auto</NetworkInterfaceAddress>\n\
+        </General>\n\
+    </Domain>\n\
+</CycloneDDS>' > /app/cyclonedds.xml
+
+# Run the publisher
+CMD ["/app/build/camera_publisher", "--camera", "0"]

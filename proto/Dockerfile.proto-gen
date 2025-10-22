@@ -1,0 +1,46 @@
+# dreamKIT Proto Generation Base Image
+# This Dockerfile generates gRPC and Protobuf C++ files from proto definitions
+# Use this as a base image to avoid regenerating protos on every build
+# Date: 2025-10-21
+
+FROM ubuntu:22.04 AS proto-generator
+
+# Prevent interactive prompts
+ENV DEBIAN_FRONTEND=noninteractive
+
+# Install protobuf and gRPC tools
+RUN apt-get update && apt-get install -y \
+    protobuf-compiler \
+    protobuf-compiler-grpc \
+    libprotobuf-dev \
+    libgrpc++-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# Set working directory
+WORKDIR /proto
+
+# Copy proto files
+COPY services.proto ./
+
+# Create output directory for generated files
+RUN mkdir -p /proto/generated
+
+# Generate C++ code from proto files
+RUN protoc \
+    --grpc_out=/proto/generated \
+    --cpp_out=/proto/generated \
+    -I. \
+    --plugin=protoc-gen-grpc=/usr/bin/grpc_cpp_plugin \
+    --experimental_allow_proto3_optional \
+    services.proto
+
+# Verify generated files
+RUN ls -la /proto/generated/ && \
+    echo "Generated proto files:" && \
+    find /proto/generated -name "*.cc" -o -name "*.h"
+
+# Final stage - minimal image with only generated files
+FROM scratch AS proto-artifacts
+
+# Copy generated files from proto-generator stage
+COPY --from=proto-generator /proto/generated/ /proto/generated/

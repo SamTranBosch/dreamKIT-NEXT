@@ -1,0 +1,63 @@
+version: '3.3'
+
+services:
+  publisher:
+    build:
+      context: .
+      dockerfile: Dockerfile.publisher
+    image: camera-publisher:latest
+    container_name: camera-publisher
+    devices:
+      - /dev/video0:/dev/video0  # Map camera device
+    privileged: true  # Required for camera access
+    networks:
+      - camera-net
+    ports:
+      - "5555:5555"
+    environment:
+      - CAMERA_ID=camera_0
+      - CAMERA_INDEX=0
+      - PORT=5555
+      - ENCODING=JPEG
+      - QUALITY=85
+      - PYTHONUNBUFFERED=1
+    command: >
+      python3 camera_publisher_zmq.py
+      --camera ${CAMERA_INDEX:-0}
+      --camera-id ${CAMERA_ID:-camera_0}
+      --port ${PORT:-5555}
+      --encoding ${ENCODING:-JPEG}
+      --quality ${QUALITY:-85}
+    restart: unless-stopped
+
+  subscriber:
+    build:
+      context: .
+      dockerfile: Dockerfile.subscriber
+    image: camera-subscriber:latest
+    container_name: camera-subscriber
+    depends_on:
+      - publisher
+    networks:
+      - camera-net
+    environment:
+      - PUBLISHER_HOST=publisher
+      - PORT=5555
+      - CAMERA_ID=camera_0
+      - DISPLAY=${DISPLAY}
+      - QT_X11_NO_MITSHM=1
+      - XAUTHORITY=/tmp/.docker.xauth
+      - PYTHONUNBUFFERED=1
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+      - /tmp/.docker.xauth:/tmp/.docker.xauth:rw
+    command: >
+      sh -c "sleep 3 && python3 camera_subscriber_zmq.py
+      --host publisher
+      --port 5555
+      --camera-id camera_0"
+    restart: unless-stopped
+
+networks:
+  camera-net:
+    driver: bridge

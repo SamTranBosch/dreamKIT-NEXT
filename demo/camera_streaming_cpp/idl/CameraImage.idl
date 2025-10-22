@@ -1,0 +1,11 @@
+module CameraStreaming
+{
+    struct CameraImage
+    {
+        long long timestamp;
+        long width;
+        long height;
+        long channels;
+        sequence<octet> data;
+    };
+};

@@ -1,0 +1,68 @@
+FROM ubuntu:22.04
+
+# Avoid timezone prompts
+ENV DEBIAN_FRONTEND=noninteractive
+
+# Install build dependencies
+RUN apt-get update && apt-get install -y \
+    build-essential \
+    cmake \
+    git \
+    wget \
+    pkg-config \
+    libopencv-dev \
+    qt5-qmake \
+    qtbase5-dev \
+    qtdeclarative5-dev \
+    qml-module-qtquick2 \
+    qml-module-qtquick-controls2 \
+    qml-module-qtquick-layouts \
+    qml-module-qtquick-window2 \
+    libqt5widgets5 \
+    libqt5gui5 \
+    libqt5core5a \
+    libqt5qml5 \
+    libqt5quick5 \
+    && rm -rf /var/lib/apt/lists/*
+
+# Build and install CycloneDDS
+WORKDIR /tmp/cyclonedds-build
+
+RUN git clone https://github.com/eclipse-cyclonedds/cyclonedds.git && \
+    cd cyclonedds && \
+    mkdir build && cd build && \
+    cmake -DCMAKE_INSTALL_PREFIX=/usr/local \
+          -DCMAKE_BUILD_TYPE=Release \
+          -DBUILD_EXAMPLES=OFF \
+          -DBUILD_TESTING=OFF \
+          -DBUILD_IDLC=ON .. && \
+    cmake --build . --parallel $(nproc) && \
+    cmake --build . --target install && \
+    ldconfig
+
+# Build and install CycloneDDS C++ bindings
+RUN git clone https://github.com/eclipse-cyclonedds/cyclonedds-cxx.git && \
+    cd cyclonedds-cxx && \
+    mkdir build && cd build && \
+    cmake -DCMAKE_INSTALL_PREFIX=/usr/local \
+          -DCMAKE_BUILD_TYPE=Release \
+          -DBUILD_EXAMPLES=OFF \
+          -DBUILD_TESTING=OFF .. && \
+    cmake --build . --parallel $(nproc) && \
+    cmake --build . --target install && \
+    ldconfig
+
+# Clean up build artifacts
+WORKDIR /
+RUN rm -rf /tmp/cyclonedds-build
+
+# Verify installations
+RUN ldconfig && \
+    idlc -v && \
+    PKG_CONFIG_PATH=/usr/local/lib/pkgconfig:$PKG_CONFIG_PATH pkg-config --modversion CycloneDDS
+
+# Set environment variables
+ENV LD_LIBRARY_PATH=/usr/local/lib:$LD_LIBRARY_PATH
+ENV PKG_CONFIG_PATH=/usr/local/lib/pkgconfig:$PKG_CONFIG_PATH
+
+WORKDIR /app

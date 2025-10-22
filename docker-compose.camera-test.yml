@@ -1,0 +1,57 @@
+version: '3.8'
+
+services:
+  # Backend service with gRPC and camera support
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile.jetson-grpc
+    image: dreamkit/backend:jetson-grpc
+    container_name: dreamkit-backend-grpc
+    devices:
+      - /dev/video0:/dev/video0
+      - /dev/video1:/dev/video1
+    ports:
+      - "50051:50051"
+    networks:
+      - dreamkit-net
+    healthcheck:
+      test: ["CMD", "pgrep", "-f", "dreamkit-backend"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Frontend camera test service
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile.simple
+    image: dreamkit/frontend:camera-test
+    container_name: dreamkit-frontend-test
+    depends_on:
+      backend:
+        condition: service_healthy
+    command: ["backend:50051"]
+    networks:
+      - dreamkit-net
+    environment:
+      - QT_QPA_PLATFORM=offscreen
+      - QT_QUICK_CONTROLS_STYLE=Material
+      - QT_LOGGING_RULES="*.debug=true"
+    restart: unless-stopped
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  dreamkit-net:
+    driver: bridge

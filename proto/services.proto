@@ -290,14 +290,14 @@ message DoorsState {
 }
 
 message HvacCommand {
-  optional int32 target_fan_speed_percent = 1;  // 0-100
-  optional float target_temp_celsius = 2;        // Driver zone
-  optional float target_temp_celsius_passenger = 3;
-  optional bool ac_enabled = 4;
-  optional bool recirculation_enabled = 5;
-  optional string airflow_mode = 6;             // "face", "feet", "windshield", "auto"
-  optional bool rear_defrost = 7;
-  optional bool front_defrost = 8;
+  int32 target_fan_speed_percent = 1;  // 0-100
+  float target_temp_celsius = 2;        // Driver zone
+  float target_temp_celsius_passenger = 3;
+  bool ac_enabled = 4;
+  bool recirculation_enabled = 5;
+  string airflow_mode = 6;             // "face", "feet", "windshield", "auto"
+  bool rear_defrost = 7;
+  bool front_defrost = 8;
 }
 
 message HvacResponse {
@@ -318,10 +318,10 @@ message HvacState {
 }
 
 message LightCommand {
-  optional bool headlights = 1;
-  optional bool high_beam = 2;
-  optional bool fog_lights = 3;
-  optional bool hazard_lights = 4;
+  bool headlights = 1;
+  bool high_beam = 2;
+  bool fog_lights = 3;
+  bool hazard_lights = 4;
 }
 
 message LightResponse {
@@ -390,10 +390,10 @@ message MediaItemList {
 
 message PlaybackCommand {
   PlaybackAction action = 1;
-  optional string media_item_id = 2; // For PLAY action
-  optional int32 seek_position_ms = 3; // For SEEK action
-  optional bool shuffle = 4;
-  optional string repeat_mode = 5;    // "off", "one", "all"
+  string media_item_id = 2; // For PLAY action
+  int32 seek_position_ms = 3; // For SEEK action
+  bool shuffle = 4;
+  string repeat_mode = 5;    // "off", "one", "all"
 
   enum PlaybackAction {
     PLAY = 0;
@@ -490,7 +490,7 @@ message BluetoothDeviceList {
 
 message PairRequest {
   string device_address = 1;
-  optional string pin = 2;
+  string pin = 2;
 }
 
 message PairResponse {
@@ -565,8 +565,8 @@ message RadioState {
 message PresetRequest {
   PresetAction action = 1;
   int32 preset_number = 2;    // 1-10
-  optional float frequency_mhz = 3;
-  optional RadioBand band = 4;
+  float frequency_mhz = 3;
+  RadioBand band = 4;
 
   enum PresetAction {
     SAVE = 0;
@@ -648,7 +648,7 @@ message InputEventResponse {
 
 message SessionControlRequest {
   SessionAction action = 1;
-  optional string device_id = 2;
+  string device_id = 2;
 
   enum SessionAction {
     START = 0;
@@ -702,7 +702,7 @@ message StreamingAppList {
 
 message LaunchAppRequest {
   string app_id = 1;
-  optional string initial_url = 2;
+  string initial_url = 2;
 }
 
 message LaunchAppResponse {
@@ -760,7 +760,7 @@ message ConfigUpdateResponse {
 
 message LogSubscriptionRequest {
   LogLevel min_level = 1;
-  optional string service_filter = 2;
+  string service_filter = 2;
 
   enum LogLevel {
     TRACE = 0;

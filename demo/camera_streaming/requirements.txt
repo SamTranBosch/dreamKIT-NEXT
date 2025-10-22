@@ -1,0 +1,10 @@
+opencv-python
+numpy
+protobuf==3.20.3
+
+# Choose one messaging system:
+# ZeroMQ (easier to install, recommended for quick start)
+pyzmq
+
+# OR CycloneDDS (requires C library installation - see INSTALL_DDS.md)
+# cyclonedds>=0.10.0
