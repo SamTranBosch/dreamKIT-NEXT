@@ -52,20 +52,20 @@ done
 
 # Stop containers
 echo -e "${BLUE}Stopping containers...${NC}"
-docker-compose stop
+docker compose stop
 echo -e "${GREEN}✓ Containers stopped${NC}"
 echo ""
 
 # Remove containers
 echo -e "${BLUE}Removing containers...${NC}"
-docker-compose rm -f
+docker compose rm -f
 echo -e "${GREEN}✓ Containers removed${NC}"
 echo ""
 
 # Remove volumes if requested
 if [ "$REMOVE_VOLUMES" = true ]; then
     echo -e "${BLUE}Removing volumes...${NC}"
-    docker-compose down -v
+    docker compose down -v
     echo -e "${GREEN}✓ Volumes removed${NC}"
     echo ""
 fi

@@ -238,7 +238,7 @@ Then rebuild the frontend image.
 1. Connect HDMI display to Jetson
 2. Connect USB mouse/keyboard
 3. Stop current containers
-4. Run docker-compose with proper display settings:
+4. Run docker compose with proper display settings:
 
 ```yaml
 # docker-compose.camera-test.yml
@@ -254,7 +254,7 @@ services:
 
 ```bash
 xhost +local:docker
-docker-compose -f docker-compose.camera-test.yml up
+docker compose -f docker-compose.camera-test.yml up
 ```
 
 ---

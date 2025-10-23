@@ -9,7 +9,7 @@
 ./start.sh
 
 # View logs
-docker-compose logs -f
+docker compose logs -f
 
 # Stop containers
 ./stop.sh
@@ -50,10 +50,10 @@ camera_streaming/
 
 ### Monitor
 ```bash
-docker-compose logs -f        # Follow all logs
-docker-compose logs -f publisher    # Publisher only
-docker-compose logs -f subscriber   # Subscriber only
-docker-compose ps             # Container status
+docker compose logs -f        # Follow all logs
+docker compose logs -f publisher    # Publisher only
+docker compose logs -f subscriber   # Subscriber only
+docker compose ps             # Container status
 ```
 
 ### Stop
@@ -97,7 +97,7 @@ sudo chmod 666 /dev/video0
 ### No frames received
 ```bash
 # Restart subscriber
-docker-compose restart subscriber
+docker compose restart subscriber
 
 # Check network
 docker exec camera-subscriber ping publisher
@@ -106,7 +106,7 @@ docker exec camera-subscriber ping publisher
 ### Build errors
 ```bash
 # Clean build
-docker-compose build --no-cache
+docker compose build --no-cache
 ```
 
 ## Configuration

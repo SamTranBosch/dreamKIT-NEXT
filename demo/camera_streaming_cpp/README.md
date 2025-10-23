@@ -108,24 +108,89 @@ Options:
 
 ## Running with Docker
 
-### Build and Run
+### Quick Start (Recommended)
+
+Use the helper script for convenient Docker operations:
 
 ```bash
-docker-compose build
-docker-compose up
+chmod +x docker_compose_helper.sh
+./docker_compose_helper.sh build      # Build all images
+./docker_compose_helper.sh up         # Start services
+./docker_compose_helper.sh logs -f    # Follow logs
+./docker_compose_helper.sh down       # Stop services
 ```
 
-### Build Without Cache
+### Advanced Docker Build Script
+
+For more control over the build process, use the comprehensive build script:
 
 ```bash
-docker-compose build --no-cache
-docker-compose up
+chmod +x build_docker.sh
+
+# Build all images
+./build_docker.sh
+
+# Build specific images
+./build_docker.sh --base              # Build only base image
+./build_docker.sh --publisher         # Build only publisher
+./build_docker.sh --subscriber        # Build only subscriber
+
+# Build without cache
+./build_docker.sh --no-cache
+
+# Skip base image rebuild
+./build_docker.sh --skip-base -p -s   # Rebuild apps only
+
+# Dry run (show what would be built)
+./build_docker.sh --dry-run
+
+# Push to registry
+./build_docker.sh --registry myregistry --push
 ```
 
-### Stop
+### Manual Docker Build
 
 ```bash
-docker-compose down
+# Build and run
+docker compose build
+docker compose up
+
+# Build without cache
+docker compose build --no-cache
+docker compose up
+
+# Stop
+docker compose down
+```
+
+### Docker Compose Helper Commands
+
+```bash
+# Build images
+./docker_compose_helper.sh build           # Build all images
+./docker_compose_helper.sh build-base      # Build base image only
+
+# Service management
+./docker_compose_helper.sh up              # Start all services
+./docker_compose_helper.sh down            # Stop all services
+./docker_compose_helper.sh restart         # Restart services
+
+# Logging
+./docker_compose_helper.sh logs            # Show all logs
+./docker_compose_helper.sh logs -f         # Follow logs
+./docker_compose_helper.sh logs-pub        # Publisher logs only
+./docker_compose_helper.sh logs-sub        # Subscriber logs only
+
+# Diagnostics
+./docker_compose_helper.sh status          # Show service status
+./docker_compose_helper.sh test            # Run automated test (10 seconds)
+
+# Interactive access
+./docker_compose_helper.sh bash-pub        # Open publisher shell
+./docker_compose_helper.sh bash-sub        # Open subscriber shell
+
+# Cleanup
+./docker_compose_helper.sh clean           # Remove all containers and images
 ```
 
 ## DDS Configuration

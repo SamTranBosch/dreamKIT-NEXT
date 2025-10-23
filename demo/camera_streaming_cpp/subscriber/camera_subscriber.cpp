@@ -8,11 +8,27 @@
 #include <QWidget>
 #include <iostream>
 #include <chrono>
+#include <memory>
 #include <opencv2/opencv.hpp>
 #include <dds/dds.hpp>
 #include "CameraImage.hpp"
 
 using namespace org::eclipse::cyclonedds;
+
+// DDS implementation details in a separate struct to handle object creation properly
+struct DdsImpl {
+    dds::domain::DomainParticipant participant;
+    dds::topic::Topic<CameraStreaming::CameraImage> topic;
+    dds::sub::Subscriber subscriber;
+    dds::sub::DataReader<CameraStreaming::CameraImage> reader;
+
+    DdsImpl()
+        : participant(0),
+          topic(participant, "CameraImageTopic"),
+          subscriber(participant),
+          reader(subscriber, topic) {
+    }
+};
 
 class CameraSubscriberWindow : public QMainWindow {
     Q_OBJECT
@@ -43,11 +59,7 @@ public:
 
         // Initialize DDS
         try {
-            participant_ = new dds::domain::DomainParticipant(0);
-            topic_ = new dds::topic::Topic<CameraStreaming::CameraImage>(*participant_, "CameraImageTopic");
-            subscriber_ = new dds::sub::Subscriber(*participant_);
-            reader_ = new dds::sub::DataReader<CameraStreaming::CameraImage>(*subscriber_, *topic_);
-
+            dds_impl_ = std::make_unique<DdsImpl>();
             std::cout << "DDS Subscriber initialized. Subscribed to topic: CameraImageTopic" << std::endl;
         } catch (const dds::core::Exception& e) {
             std::cerr << "DDS Exception: " << e.what() << std::endl;
@@ -71,16 +83,15 @@ public:
     }
 
     ~CameraSubscriberWindow() {
-        delete reader_;
-        delete subscriber_;
-        delete topic_;
-        delete participant_;
+        // dds_impl_ is automatically cleaned up via unique_ptr
     }
 
 private slots:
     void readData() {
+        if (!dds_impl_) return;
+
         try {
-            dds::sub::LoanedSamples<CameraStreaming::CameraImage> samples = reader_->take();
+            dds::sub::LoanedSamples<CameraStreaming::CameraImage> samples = dds_impl_->reader.take();
 
             for (const auto& sample : samples) {
                 if (sample.info().valid()) {
@@ -147,10 +158,8 @@ private:
     QTimer *readTimer_;
     QTimer *durationTimer_;
 
-    dds::domain::DomainParticipant *participant_;
-    dds::topic::Topic<CameraStreaming::CameraImage> *topic_;
-    dds::sub::Subscriber *subscriber_;
-    dds::sub::DataReader<CameraStreaming::CameraImage> *reader_;
+    // DDS implementation - stored as unique_ptr to handle lifecycle properly
+    std::unique_ptr<DdsImpl> dds_impl_;
 
     int duration_;
     bool no_display_;

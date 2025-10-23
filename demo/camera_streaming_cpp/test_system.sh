@@ -42,7 +42,7 @@ fi
 
 # Step 2: Build application images
 print_info "Step 2: Building publisher and subscriber images..."
-docker-compose build
+docker compose build
 print_status "Application images built successfully"
 echo ""
 
@@ -51,7 +51,7 @@ print_info "Step 3: Starting the camera streaming system..."
 print_info "Publisher and subscriber will run for ${TEST_DURATION} seconds..."
 echo ""
 
-# Update docker-compose to add duration
+# Update docker compose to add duration
 cat > docker-compose.test.yml <<EOF
 version: '3.8'
 
@@ -90,7 +90,7 @@ networks:
 EOF
 
 # Run the test
-docker-compose -f docker-compose.test.yml up --abort-on-container-exit
+docker compose -f docker-compose.test.yml up --abort-on-container-exit
 
 # Check exit codes
 PUBLISHER_EXIT=$(docker inspect camera_publisher_cpp_test --format='{{.State.ExitCode}}' 2>/dev/null || echo "1")
@@ -118,7 +118,7 @@ echo ""
 
 # Cleanup
 print_info "Cleaning up test containers..."
-docker-compose -f docker-compose.test.yml down
+docker compose -f docker-compose.test.yml down
 rm -f docker-compose.test.yml
 
 if [ "$PUBLISHER_EXIT" = "0" ] && [ "$SUBSCRIBER_EXIT" = "0" ]; then

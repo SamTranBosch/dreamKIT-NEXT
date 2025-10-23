@@ -18,7 +18,7 @@ This will create the `cyclonedds-base:latest` image (~1-2 GB). This process take
 ### 2. Build the Application Images
 
 ```bash
-docker-compose build
+docker compose build
 ```
 
 This builds both the publisher and subscriber images using the base image. Much faster than building from scratch!
@@ -26,7 +26,7 @@ This builds both the publisher and subscriber images using the base image. Much 
 ### 3. Run the System
 
 ```bash
-docker-compose up
+docker compose up
 ```
 
 This starts both the publisher (capturing from camera) and subscriber (receiving frames via DDS).
@@ -34,13 +34,13 @@ This starts both the publisher (capturing from camera) and subscriber (receiving
 To run in detached mode:
 
 ```bash
-docker-compose up -d
+docker compose up -d
 ```
 
 To stop:
 
 ```bash
-docker-compose down
+docker compose down
 ```
 
 ## Testing the System
@@ -218,8 +218,8 @@ If the base image build fails:
 ## Next Steps
 
 1. ✅ Build base image: `./build_base.sh`
-2. ✅ Build applications: `docker-compose build`
+2. ✅ Build applications: `docker compose build`
 3. ✅ Test system: `./test_system.sh`
-4. ✅ Run system: `docker-compose up`
+4. ✅ Run system: `docker compose up`
 
 For more details, see the main [README.md](README.md).

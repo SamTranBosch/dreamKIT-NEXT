@@ -30,13 +30,13 @@ This will build two Docker images:
 ### 3. Monitor Logs
 ```bash
 # View publisher logs
-docker-compose logs -f publisher
+docker compose logs -f publisher
 
 # View subscriber logs
-docker-compose logs -f subscriber
+docker compose logs -f subscriber
 
 # View both
-docker-compose logs -f
+docker compose logs -f
 ```
 
 ### 4. Stop Containers
@@ -154,7 +154,7 @@ QUALITY=90
 
 Then start containers:
 ```bash
-docker-compose up
+docker compose up
 ```
 
 ## Scripts Reference
@@ -224,47 +224,47 @@ docker build -t camera-publisher:latest -f Dockerfile.publisher .
 docker build -t camera-subscriber:latest -f Dockerfile.subscriber .
 
 # Both with docker-compose
-docker-compose build
+docker compose build
 ```
 
 ### Run Containers
 ```bash
 # Start both
-docker-compose up -d
+docker compose up -d
 
 # Start specific container
-docker-compose up -d publisher
-docker-compose up -d subscriber
+docker compose up -d publisher
+docker compose up -d subscriber
 ```
 
 ### View Logs
 ```bash
 # Follow logs
-docker-compose logs -f
+docker compose logs -f
 
 # Last 100 lines
-docker-compose logs --tail=100
+docker compose logs --tail=100
 
 # Specific container
-docker-compose logs -f publisher
+docker compose logs -f publisher
 ```
 
 ### Stop Containers
 ```bash
 # Stop
-docker-compose stop
+docker compose stop
 
 # Stop and remove
-docker-compose down
+docker compose down
 
 # Stop, remove, and clean volumes
-docker-compose down -v
+docker compose down -v
 ```
 
 ### Inspect Containers
 ```bash
 # Container status
-docker-compose ps
+docker compose ps
 
 # Container details
 docker inspect camera-publisher
@@ -305,7 +305,7 @@ docker stats camera-publisher camera-subscriber
 **Solutions**:
 1. Check publisher is running:
    ```bash
-   docker-compose logs publisher
+   docker compose logs publisher
    ```
 
 2. Verify network connectivity:
@@ -320,7 +320,7 @@ docker stats camera-publisher camera-subscriber
 
 4. Ensure subscriber started after publisher:
    ```bash
-   docker-compose restart subscriber
+   docker compose restart subscriber
    ```
 
 ### Build Failures
@@ -339,7 +339,7 @@ docker stats camera-publisher camera-subscriber
 
 3. Increase build timeout:
    ```bash
-   DOCKER_BUILDKIT=1 docker-compose build --no-cache
+   DOCKER_BUILDKIT=1 docker compose build --no-cache
    ```
 
 ### Permission Denied on Scripts

@@ -69,23 +69,23 @@ chmod +x setup_x11.sh
 echo -e "${BLUE}Starting containers...${NC}"
 if [ -z "$DETACHED" ]; then
     echo -e "${YELLOW}Running in foreground mode (Ctrl+C to stop)${NC}"
-    docker-compose up
+    docker compose up
 else
-    docker-compose up $DETACHED
+    docker compose up $DETACHED
     echo ""
     echo -e "${GREEN}✓ Containers started successfully${NC}"
     echo ""
     echo "======================================"
     echo "Container Status:"
     echo "======================================"
-    docker-compose ps
+    docker compose ps
     echo ""
     echo "======================================"
     echo "View Logs:"
     echo "======================================"
-    echo "  Publisher:  docker-compose logs -f publisher"
-    echo "  Subscriber: docker-compose logs -f subscriber"
-    echo "  Both:       docker-compose logs -f"
+    echo "  Publisher:  docker compose logs -f publisher"
+    echo "  Subscriber: docker compose logs -f subscriber"
+    echo "  Both:       docker compose logs -f"
     echo ""
     echo "======================================"
     echo "Stop Containers:"

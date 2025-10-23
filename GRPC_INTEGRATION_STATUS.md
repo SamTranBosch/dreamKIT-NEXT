@@ -402,7 +402,7 @@ backend/Dockerfile.jetson-grpc             - In-container proto generation
 
 4. **Test**:
    ```bash
-   docker-compose -f docker-compose.camera-test.yml up
+   docker compose -f docker-compose.camera-test.yml up
    ```
 
 ---

@@ -342,7 +342,7 @@ Several directories are **intentionally empty** and serve as placeholders:
 
 ### For Production
 1. Use multi-stage Docker build
-2. Deploy with orchestration (docker-compose or Kubernetes)
+2. Deploy with orchestration (docker compose or Kubernetes)
 3. Enable TLS/mTLS for gRPC
 4. Use health checks and monitoring
 

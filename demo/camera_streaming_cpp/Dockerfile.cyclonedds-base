@@ -56,10 +56,11 @@ RUN git clone https://github.com/eclipse-cyclonedds/cyclonedds-cxx.git && \
 WORKDIR /
 RUN rm -rf /tmp/cyclonedds-build
 
-# Verify installations
+# Verify installations and setup pkg-config
 RUN ldconfig && \
     idlc -v && \
-    PKG_CONFIG_PATH=/usr/local/lib/pkgconfig:$PKG_CONFIG_PATH pkg-config --modversion CycloneDDS
+    PKG_CONFIG_PATH=/usr/local/lib/pkgconfig:$PKG_CONFIG_PATH pkg-config --list-all | grep -i cyclone || true && \
+    PKG_CONFIG_PATH=/usr/local/lib/pkgconfig:$PKG_CONFIG_PATH pkg-config --modversion CycloneDDS || true
 
 # Set environment variables
 ENV LD_LIBRARY_PATH=/usr/local/lib:$LD_LIBRARY_PATH

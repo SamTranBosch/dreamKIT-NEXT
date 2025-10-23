@@ -24,9 +24,9 @@ docker build -t camera-subscriber:latest -f Dockerfile.subscriber .
 echo -e "${GREEN}✓ Subscriber image built successfully${NC}"
 echo ""
 
-# # Or use docker-compose to build both
+# # Or use docker compose to build both
 # echo -e "${BLUE}Building with docker-compose...${NC}"
-# docker-compose build
+# docker compose build
 # echo -e "${GREEN}✓ All images built successfully${NC}"
 # echo ""
 
