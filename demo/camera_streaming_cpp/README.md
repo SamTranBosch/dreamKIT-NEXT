@@ -106,51 +106,54 @@ Options:
 - `--duration <seconds>`: Run for specified seconds (default: indefinite)
 - `--no-display`: Run without GUI display
 
-## Running with Docker
+## Running with Docker Compose
 
-### Quick Start - Test with Video File (VirtualBox)
+### Quick Start - Using Helper Scripts
+
+The easiest way to start/stop containers with different modes:
 
 ```bash
-# Build images
+# Start with default mode (real camera + X11 GUI)
+./start.sh
+
+# Start test mode (video file + X11 GUI)
+./start.sh test
+
+# Start headless mode (no X11 display)
+./start.sh headless
+
+# Stop containers
+./stop.sh
+```
+
+### Advanced - Direct Docker Compose Commands
+
+For test with video file:
+```bash
 docker compose -f docker-compose.test.yml build
-
-# Run streaming test with synthetic video
 docker compose -f docker-compose.test.yml up
-
-# View logs
-docker logs -f camera_subscriber_cpp
 ```
 
-This will stream a 20-second test video with GUI rendering on your X11 display.
-
-### Quick Start - Real Camera Hardware (Linux)
-
+For real camera hardware:
 ```bash
-# Build images
 docker compose build
-
-# Run with real camera
 docker compose up
-
-# View logs
-docker logs -f camera_subscriber_cpp
 ```
 
-### Quick Start - Headless Mode (Server/CI)
-
+For headless/server mode:
 ```bash
-# Build images
 docker compose -f docker-compose.headless.yml build
-
-# Run in headless mode (no GUI)
 docker compose -f docker-compose.headless.yml up
-
-# View logs
-docker logs -f camera_subscriber_cpp
 ```
 
 ### Stop Containers
 
+Using helper script:
+```bash
+./stop.sh
+```
+
+Or directly:
 ```bash
 docker compose down
 # or for specific config:
@@ -181,14 +184,19 @@ module CameraStreaming {
 
 ## Documentation
 
-For detailed information, refer to:
+### Getting Started
 - **[QUICK_START_TEST.md](QUICK_START_TEST.md)** - Quick reference for testing with video files
 - **[QUICK_START_HARDWARE.md](QUICK_START_HARDWARE.md)** - Quick reference for real camera hardware
+
+### Deployment
+- **[DEPLOYMENT.md](DEPLOYMENT.md)** - Docker Compose deployment guide
+- **[K3S.md](K3S.md)** - K3s Kubernetes deployment guide
 - **[TESTING_GUIDE.md](TESTING_GUIDE.md)** - Comprehensive testing procedures
+
+### Reference
+- **[HARDWARE_TESTING.md](HARDWARE_TESTING.md)** - Hardware-specific testing procedures
 - **[TEST_RESULTS.md](TEST_RESULTS.md)** - Detailed test verification results
 - **[FIXES_APPLIED.md](FIXES_APPLIED.md)** - Technical details of fixes and improvements
-- **[DEPLOYMENT.md](DEPLOYMENT.md)** - Production deployment guidelines
-- **[HARDWARE_TESTING.md](HARDWARE_TESTING.md)** - Hardware-specific testing procedures
 
 ## Troubleshooting
 

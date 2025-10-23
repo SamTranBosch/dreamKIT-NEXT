@@ -1,0 +1,236 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: camera-streaming
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cyclonedds-config
+  namespace: camera-streaming
+data:
+  cyclonedds.xml: |
+    <?xml version="1.0" encoding="UTF-8" ?>
+    <CycloneDDS xmlns="https://cdds.io/config">
+        <Domain id="any">
+            <General>
+                <NetworkInterfaceAddress>auto</NetworkInterfaceAddress>
+                <MaxMessageSize>65500</MaxMessageSize>
+            </General>
+            <Discovery>
+                <ParticipantIndex>auto</ParticipantIndex>
+                <Delay initialDelayMsec="100" periodMsec="200" maxDelayMsec="1000"/>
+            </Discovery>
+            <Internal>
+                <HeartbeatInterval>100ms</HeartbeatInterval>
+                <ResendPeriod>100ms</ResendPeriod>
+            </Internal>
+        </Domain>
+    </CycloneDDS>
+
+---
+# Publisher Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: camera-publisher
+  namespace: camera-streaming
+  labels:
+    app: camera-streaming
+    component: publisher
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: camera-streaming
+      component: publisher
+  template:
+    metadata:
+      labels:
+        app: camera-streaming
+        component: publisher
+    spec:
+      containers:
+      - name: publisher
+        image: camera-publisher:latest
+        imagePullPolicy: Never
+        env:
+        - name: CYCLONEDDS_URI
+          value: "file:///app/cyclonedds.xml"
+        - name: CAMERA_INDEX
+          value: "0"
+        ports:
+        - name: dds
+          containerPort: 7400
+          protocol: UDP
+        - name: dds-disc
+          containerPort: 7401
+          protocol: UDP
+        volumeMounts:
+        - name: cyclonedds-config
+          mountPath: /app
+          readOnly: true
+        - name: video-devices
+          mountPath: /dev
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "250m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+        livenessProbe:
+          exec:
+            command:
+            - pgrep
+            - camera_publisher
+          initialDelaySeconds: 10
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        command: ["/app/build/camera_publisher"]
+      volumes:
+      - name: cyclonedds-config
+        configMap:
+          name: cyclonedds-config
+      - name: video-devices
+        hostPath:
+          path: /dev
+          type: Directory
+      securityContext:
+        runAsUser: 0
+        privileged: true
+      restartPolicy: Always
+
+---
+# Publisher Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: camera-publisher-service
+  namespace: camera-streaming
+  labels:
+    app: camera-streaming
+    component: publisher
+spec:
+  type: ClusterIP
+  selector:
+    app: camera-streaming
+    component: publisher
+  ports:
+  - name: dds
+    port: 7400
+    targetPort: 7400
+    protocol: UDP
+  - name: dds-disc
+    port: 7401
+    targetPort: 7401
+    protocol: UDP
+
+---
+# Subscriber Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: camera-subscriber
+  namespace: camera-streaming
+  labels:
+    app: camera-streaming
+    component: subscriber
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: camera-streaming
+      component: subscriber
+  template:
+    metadata:
+      labels:
+        app: camera-streaming
+        component: subscriber
+    spec:
+      containers:
+      - name: subscriber
+        image: camera-subscriber:latest
+        imagePullPolicy: Never
+        env:
+        - name: CYCLONEDDS_URI
+          value: "file:///app/cyclonedds.xml"
+        - name: DISPLAY
+          value: ":0"
+        - name: QT_X11_GL_INTEGRATION
+          value: "xcb"
+        - name: XDG_RUNTIME_DIR
+          value: "/tmp/xdg_runtime"
+        - name: QT_QPA_PLATFORM
+          value: "offscreen"
+        ports:
+        - name: dds
+          containerPort: 7400
+          protocol: UDP
+        - name: dds-disc
+          containerPort: 7401
+          protocol: UDP
+        volumeMounts:
+        - name: cyclonedds-config
+          mountPath: /app
+          readOnly: true
+        - name: x11-unix
+          mountPath: /tmp/.X11-unix
+          readOnly: true
+        resources:
+          requests:
+            memory: "512Mi"
+            cpu: "500m"
+          limits:
+            memory: "1Gi"
+            cpu: "1000m"
+        livenessProbe:
+          exec:
+            command:
+            - pgrep
+            - camera_subscriber
+          initialDelaySeconds: 10
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        command: ["/app/build/camera_subscriber"]
+      volumes:
+      - name: cyclonedds-config
+        configMap:
+          name: cyclonedds-config
+      - name: x11-unix
+        hostPath:
+          path: /tmp/.X11-unix
+          type: DirectoryOrCreate
+      restartPolicy: Always
+      initContainers:
+      - name: wait-for-publisher
+        image: busybox:latest
+        command: ['sh', '-c', 'for i in $(seq 1 30); do nc -z camera-publisher-service 7400 && exit 0; sleep 1; done; exit 1']
+
+---
+# Subscriber Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: camera-subscriber-service
+  namespace: camera-streaming
+  labels:
+    app: camera-streaming
+    component: subscriber
+spec:
+  type: ClusterIP
+  selector:
+    app: camera-streaming
+    component: subscriber
+  ports:
+  - name: dds
+    port: 7400
+    targetPort: 7400
+    protocol: UDP
+  - name: dds-disc
+    port: 7401
+    targetPort: 7401
+    protocol: UDP

@@ -1,14 +1,34 @@
 # Camera Streaming Application - Deployment Guide
 
-This guide explains how to build and run the camera streaming application in various deployment scenarios.
+This guide explains how to deploy the camera streaming application using Docker Compose or Kubernetes (K3s).
 
-## Overview
+## Quick Start
 
-The application has been refactored to support:
-- **Separate Docker builds**: Publisher and Subscriber can be built independently
-- **Hardware testing**: Full X11/display support for real hardware with cameras
-- **Headless operation**: For server environments without GUI
-- **Flexible configuration**: Build options and docker-compose profiles
+### Using Helper Scripts (Easiest)
+
+```bash
+# Start with default configuration
+./start.sh
+
+# Start in test mode (video file)
+./start.sh test
+
+# Start in headless mode (server)
+./start.sh headless
+
+# Stop services
+./stop.sh
+```
+
+See `./start.sh --help` for all options.
+
+## Deployment Overview
+
+The application supports:
+- **Docker Compose**: Local development and testing
+- **Kubernetes (K3s)**: Production edge computing and multi-host deployments
+- **Separate builds**: Publisher and Subscriber can be built independently
+- **Multiple modes**: Default (camera), Test (video file), Headless (no display)
 
 ## Build System Architecture
 
@@ -37,80 +57,83 @@ cmake -DBUILD_PUBLISHER=OFF -DBUILD_SUBSCRIBER=OFF -DBUILD_SUBSCRIBER_QML=ON ..
 - **Dockerfile.subscriber.qml**: Builds the advanced QML-based subscriber
 - **Dockerfile.cyclonedds-base**: Base image with CycloneDDS and all dependencies
 
-## Deployment Scenarios
+## Docker Compose Deployment
 
-### 1. Hardware Testing with X11 Display
+### Using Helper Scripts (Recommended)
 
-**Use Case**: Local development with camera hardware and desktop GUI
+The easiest way to manage different deployment modes:
 
 ```bash
-# Default docker-compose.yml supports this
-docker compose up
+# Real camera with X11 display
+./start.sh default
 
-# With QML UI enabled (optional)
-docker compose --profile qml up
+# Test with synthetic video file
+./start.sh test
+
+# Headless mode (no display)
+./start.sh headless
+
+# View logs while running
+./start.sh test --follow
+
+# Stop services
+./stop.sh all
 ```
 
-**Requirements**:
-- X11 display server running on host
-- Camera device at `/dev/video0` (or `/dev/video1`, `/dev/video2`)
-- DRI device for GPU acceleration
+For full options, see `./start.sh --help` and `./stop.sh --help`.
 
-**Features**:
-- Publisher streams camera frames via DDS
-- Subscriber displays frames in Qt GUI window
-- Full error handling and restart policies
+### Direct Docker Compose Commands
 
-**Environment**:
+For testing scenarios:
 ```bash
-export DISPLAY=:0  # Set your display number
+# Test mode with video file
+docker compose -f docker-compose.test.yml up
+
+# Default mode (real camera)
 docker compose up
-```
 
-### 2. Headless Server Operation
-
-**Use Case**: Production server without GUI, logs sent to monitoring
-
-```bash
+# Headless mode
 docker compose -f docker-compose.headless.yml up
 ```
 
-**Features**:
-- No X11 display needed
-- Optimized logging (json-file driver with rotation)
-- Publisher streams camera frames
-- Subscriber processes frames in background (no display)
-- Perfect for edge computing/embedded systems
+### Deployment Modes
 
-**Configuration**:
+| Mode | Command | Use Case |
+|------|---------|----------|
+| **Default** | `./start.sh` | Local camera + X11 GUI |
+| **Test** | `./start.sh test` | Synthetic video file (VirtualBox) |
+| **Headless** | `./start.sh headless` | Server/embedded (no display) |
+| **QML** | `./start.sh qml` | Advanced Qt/QML UI |
+
+## Kubernetes (K3s) Deployment
+
+For production edge computing and multi-node deployments, use K3s:
+
 ```bash
-# Run in background with logging
-docker compose -f docker-compose.headless.yml up -d
+# Deploy all components
+./k3s-deploy.sh all apply
+
+# Deploy only publisher
+./k3s-deploy.sh publisher apply
+
+# Check deployment status
+./k3s-deploy.sh all status
 
 # View logs
-docker compose -f docker-compose.headless.yml logs -f publisher
-docker compose -f docker-compose.headless.yml logs -f subscriber
+./k3s-deploy.sh all logs
+
+# Stop deployment
+./k3s-deploy.sh all delete
 ```
 
-### 3. Individual Container Building
+**Key Benefits**:
+- Multi-node deployment support
+- Automated service discovery via DDS
+- Resource limits and monitoring
+- Easy scaling and rolling updates
+- Health checks and automatic restarts
 
-**For CI/CD pipelines** - build containers separately:
-
-```bash
-# Build only publisher
-docker build -f Dockerfile.publisher -t camera-publisher:latest .
-
-# Build only subscriber
-docker build -f Dockerfile.subscriber -t camera-subscriber:latest .
-
-# Build only QML subscriber
-docker build -f Dockerfile.subscriber.qml -t camera-subscriber-qml:latest .
-```
-
-**Advantages**:
-- Faster rebuild times (don't rebuild what hasn't changed)
-- Smaller image sizes (only necessary dependencies)
-- Better for multi-stage CI/CD pipelines
+See **[K3S.md](K3S.md)** for comprehensive K3s deployment guide.
 
 ## Configuration
 
@@ -351,13 +374,20 @@ docker compose -e CYCLONEDDS_URI=file:///app/cyclonedds-multihost.xml up
 
 | Scenario | Command | Best For |
 |----------|---------|----------|
-| **Development with GUI** | `docker compose up` | Local hardware testing |
-| **Production Server** | `docker compose -f docker-compose.headless.yml up -d` | Edge computing, no GUI |
-| **CI/CD Pipeline** | Individual `docker build` commands | Faster rebuilds |
-| **QML UI Testing** | `docker compose --profile qml up` | Advanced Qt/QML features |
+| **Quick Start** | `./start.sh` | Local development (default) |
+| **Testing** | `./start.sh test` | VirtualBox with synthetic video |
+| **Server/Headless** | `./start.sh headless` | Production without GUI |
+| **K3s Edge** | `./k3s-deploy.sh all apply` | Multi-node edge computing |
+| **Direct Docker Compose** | `docker compose up` | Custom configurations |
+
+## Helper Scripts
+
+- **start.sh** - Start containers with different modes (default, test, headless, qml)
+- **stop.sh** - Stop containers for any mode
+- **k3s-deploy.sh** - Deploy to K3s cluster (apply, delete, status, logs)
 
 For more details, see:
 - [README.md](README.md) - Project overview
-- [GETTING_STARTED.md](GETTING_STARTED.md) - Quick start guide
+- [K3S.md](K3S.md) - K3s deployment guide
+- [TESTING_GUIDE.md](TESTING_GUIDE.md) - Testing procedures
 - [CMakeLists.txt](CMakeLists.txt) - Build configuration
-- [docker-compose.yml](docker-compose.yml) - Hardware testing setup
