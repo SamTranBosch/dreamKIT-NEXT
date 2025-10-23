@@ -1,4 +1,4 @@
-version: '3.3'
+version: '3.8'
 
 services:
   publisher:
@@ -6,14 +6,29 @@ services:
       context: .
       dockerfile: Dockerfile.publisher
     container_name: camera_publisher_cpp
-    devices:
-      - /dev/video0:/dev/video0
-    privileged: true
     networks:
       - dds_network
     environment:
       - CYCLONEDDS_URI=file:///app/cyclonedds.xml
-    command: ["/app/build/camera_publisher", "--camera", "0"]
+      # Camera configuration (0, 1, 2, etc.) - use --file flag for video files
+      - CAMERA_INDEX=0
+    # Device access for camera (optional - mount available devices)
+    devices:
+      - /dev/video0:/dev/video0
+      - /dev/video1:/dev/video1
+      - /dev/video2:/dev/video2
+    privileged: true
+    # Restart policy: no=don't restart (useful for testing), on-failure=restart if exits with error
+    restart: "no"
+    stdin_open: true
+    tty: true
+    # For video file: use command: ["/app/build/camera_publisher", "--file", "/app/test_video.mp4"]
+    command: ["/app/build/camera_publisher"]
+    healthcheck:
+      test: ["CMD", "pgrep", "-f", "camera_publisher"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
 
   subscriber:
     build:
@@ -26,9 +41,64 @@ services:
       - dds_network
     environment:
       - CYCLONEDDS_URI=file:///app/cyclonedds.xml
-      - QT_QPA_PLATFORM=offscreen
-    command: ["/app/build/camera_subscriber", "--no-display"]
+      - DISPLAY=${DISPLAY:-:0}
+      - QT_X11_GL_INTEGRATION=xcb
+      - XDG_RUNTIME_DIR=/tmp/xdg_runtime
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+      - /etc/localtime:/etc/localtime:ro
+      - ${HOME}/.Xauthority:/root/.Xauthority:rw
+    devices:
+      - /dev/dri:/dev/dri
+    privileged: false
+    restart: "no"
+    stdin_open: true
+    tty: true
+    command: ["/app/build/camera_subscriber"]
+    healthcheck:
+      test: ["CMD", "pgrep", "-f", "camera_subscriber"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  # Optional: QML-based subscriber with full GUI
+  subscriber_qml:
+    build:
+      context: .
+      dockerfile: Dockerfile.subscriber.qml
+    container_name: camera_subscriber_qml_cpp
+    depends_on:
+      - publisher
+    networks:
+      - dds_network
+    environment:
+      - CYCLONEDDS_URI=file:///app/cyclonedds.xml
+      # X11 Display for GUI
+      - DISPLAY=${DISPLAY}
+      - QT_X11_GL_INTEGRATION=xcb
+      - QT_DEBUG_PLUGINS=1
+      - XDG_RUNTIME_DIR=/tmp/xdg_runtime
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+      - /etc/localtime:/etc/localtime:ro
+    devices:
+      - /dev/dri:/dev/dri
+    privileged: false
+    restart: "no"
+    stdin_open: true
+    tty: true
+    profiles:
+      - qml
+    command: ["/app/build/camera_subscriber_qml"]
+    healthcheck:
+      test: ["CMD", "pgrep", "-f", "camera_subscriber_qml"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
 
 networks:
   dds_network:
     driver: bridge
+    ipam:
+      config:
+        - subnet: 172.25.0.0/16

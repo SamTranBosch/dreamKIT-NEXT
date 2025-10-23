@@ -1,0 +1,61 @@
+version: '3.8'
+
+# Headless configuration - no X11 display, optimized for server environments
+services:
+  publisher:
+    build:
+      context: .
+      dockerfile: Dockerfile.publisher
+    container_name: camera_publisher_cpp
+    networks:
+      - dds_network
+    environment:
+      - CYCLONEDDS_URI=file:///app/cyclonedds.xml
+      # Camera configuration (0, 1, 2, etc.)
+      - CAMERA_INDEX=0
+    # Device access for camera (only what's available)
+    devices:
+      - /dev/video0:/dev/video0
+      - /dev/video1:/dev/video1
+      - /dev/video2:/dev/video2
+    privileged: true
+    # No auto-restart in headless - must be manually started if fails
+    restart: "no"
+    stdin_open: true
+    tty: true
+    command: ["/app/build/camera_publisher"]
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  subscriber:
+    build:
+      context: .
+      dockerfile: Dockerfile.subscriber
+    container_name: camera_subscriber_cpp
+    depends_on:
+      - publisher
+    networks:
+      - dds_network
+    environment:
+      - CYCLONEDDS_URI=file:///app/cyclonedds.xml
+      - QT_QPA_PLATFORM=offscreen
+      - XDG_RUNTIME_DIR=/tmp/xdg_runtime
+    restart: "no"
+    stdin_open: true
+    tty: true
+    command: ["/app/build/camera_subscriber", "--no-display"]
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  dds_network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.25.0.0/16

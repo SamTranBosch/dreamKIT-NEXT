@@ -1,21 +1,24 @@
 # Use the CycloneDDS base image
 FROM cyclonedds-base:latest
 
-# Copy source code
+# Copy source code - only need subscriber and IDL for this build
 COPY idl/ /app/idl/
 COPY subscriber/ /app/subscriber/
 COPY CMakeLists.txt /app/
 
-# Build the project
+# Build only the subscriber
 RUN mkdir -p build && cd build && \
-    cmake .. && \
+    cmake -DBUILD_PUBLISHER=OFF -DBUILD_SUBSCRIBER=ON -DBUILD_SUBSCRIBER_QML=OFF .. && \
     make camera_subscriber
 
 # Set environment variables for DDS
 ENV CYCLONEDDS_URI=file:///app/cyclonedds.xml
-ENV QT_QPA_PLATFORM=offscreen
 
-# Create DDS configuration
+# Create XDG_RUNTIME_DIR for Qt
+RUN mkdir -p /tmp/xdg_runtime && chmod 0700 /tmp/xdg_runtime
+ENV XDG_RUNTIME_DIR=/tmp/xdg_runtime
+
+# DDS configuration
 RUN echo '<?xml version="1.0" encoding="UTF-8" ?>\n\
 <CycloneDDS xmlns="https://cdds.io/config" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="https://cdds.io/config https://raw.githubusercontent.com/eclipse-cyclonedds/cyclonedds/master/etc/cyclonedds.xsd">\n\
     <Domain id="any">\n\
@@ -25,5 +28,5 @@ RUN echo '<?xml version="1.0" encoding="UTF-8" ?>\n\
     </Domain>\n\
 </CycloneDDS>' > /app/cyclonedds.xml
 
-# Run the subscriber
-CMD ["/app/build/camera_subscriber", "--no-display"]
+# Run the subscriber with GUI
+CMD ["/app/build/camera_subscriber"]

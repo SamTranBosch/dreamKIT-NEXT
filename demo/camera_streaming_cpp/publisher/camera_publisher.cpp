@@ -10,6 +10,7 @@ using namespace org::eclipse::cyclonedds;
 int main(int argc, char* argv[]) {
     int camera_id = 0;
     int duration = 0;  // 0 means run indefinitely
+    std::string video_file = "";
 
     // Parse command line arguments
     for (int i = 1; i < argc; i++) {
@@ -17,14 +18,26 @@ int main(int argc, char* argv[]) {
             camera_id = std::stoi(argv[++i]);
         } else if (std::string(argv[i]) == "--duration" && i + 1 < argc) {
             duration = std::stoi(argv[++i]);
+        } else if (std::string(argv[i]) == "--file" && i + 1 < argc) {
+            video_file = argv[++i];
         }
     }
 
-    // Initialize camera
-    cv::VideoCapture cap(camera_id);
-    if (!cap.isOpened()) {
-        std::cerr << "Error: Could not open camera " << camera_id << std::endl;
-        return 1;
+    // Initialize camera or video file
+    cv::VideoCapture cap;
+    if (!video_file.empty()) {
+        cap.open(video_file);
+        if (!cap.isOpened()) {
+            std::cerr << "Error: Could not open video file " << video_file << std::endl;
+            return 1;
+        }
+        std::cout << "Opened video file: " << video_file << std::endl;
+    } else {
+        cap.open(camera_id);
+        if (!cap.isOpened()) {
+            std::cerr << "Error: Could not open camera " << camera_id << std::endl;
+            return 1;
+        }
     }
 
     // Set camera resolution

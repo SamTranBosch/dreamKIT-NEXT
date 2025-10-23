@@ -1,0 +1,76 @@
+version: '3.8'
+
+# Test configuration using a synthetic video file instead of a real camera
+# This is perfect for VirtualBox and CI/CD environments
+services:
+  publisher:
+    build:
+      context: .
+      dockerfile: Dockerfile.publisher
+    container_name: camera_publisher_cpp
+    networks:
+      - dds_network
+    environment:
+      - CYCLONEDDS_URI=file:///app/cyclonedds.xml
+    # Mount test video file (optional)
+    volumes:
+      - ./test_video.mp4:/app/test_video.mp4:ro
+    privileged: false
+    restart: "no"
+    stdin_open: true
+    tty: true
+    # Use video file if available, otherwise try camera 0
+    # Note: For testing without video file, you can create one with: ffmpeg -f lavfi -i testsrc=s=640x480:d=10 -pix_fmt yuv420p test_video.mp4
+    command: ["/app/build/camera_publisher", "--file", "/app/test_video.mp4"]
+    healthcheck:
+      test: ["CMD", "pgrep", "-f", "camera_publisher"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  subscriber:
+    build:
+      context: .
+      dockerfile: Dockerfile.subscriber
+    container_name: camera_subscriber_cpp
+    depends_on:
+      - publisher
+    networks:
+      - dds_network
+    environment:
+      - CYCLONEDDS_URI=file:///app/cyclonedds.xml
+      - DISPLAY=${DISPLAY:-:0}
+      - QT_X11_GL_INTEGRATION=xcb
+      - XDG_RUNTIME_DIR=/tmp/xdg_runtime
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+      - /etc/localtime:/etc/localtime:ro
+      - ${HOME}/.Xauthority:/root/.Xauthority:rw
+    devices:
+      - /dev/dri:/dev/dri
+    restart: "no"
+    stdin_open: true
+    tty: true
+    command: ["/app/build/camera_subscriber"]
+    healthcheck:
+      test: ["CMD", "pgrep", "-f", "camera_subscriber"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  dds_network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.25.0.0/16

@@ -15,9 +15,20 @@ set(CMAKE_PREFIX_PATH "/usr/local" ${CMAKE_PREFIX_PATH})
 set(ENV{PKG_CONFIG_PATH} "/usr/local/lib/pkgconfig:$ENV{PKG_CONFIG_PATH}")
 set(PKG_CONFIG_USE_CMAKE_PREFIX_PATH ON)
 
-# Find required packages
+# Option to build only specific targets
+option(BUILD_PUBLISHER "Build camera publisher" ON)
+option(BUILD_SUBSCRIBER "Build camera subscriber" ON)
+option(BUILD_SUBSCRIBER_QML "Build camera subscriber with QML UI" OFF)
+
+# Find required packages - conditionally based on what we're building
 find_package(OpenCV REQUIRED)
-find_package(Qt5 REQUIRED COMPONENTS Core Gui Widgets Qml Quick)
+
+# Qt5 is only needed for subscriber builds
+if(BUILD_SUBSCRIBER OR BUILD_SUBSCRIBER_QML)
+    find_package(Qt5 REQUIRED COMPONENTS Core Gui Widgets Qml Quick)
+else()
+    find_package(Qt5 QUIET COMPONENTS Core Gui Widgets Qml Quick)
+endif()
 
 # Find CycloneDDS - try multiple methods
 find_package(CycloneDDS QUIET)
@@ -117,7 +128,7 @@ include_directories(
 )
 
 # Publisher executable
-if(EXISTS "${CMAKE_SOURCE_DIR}/publisher/camera_publisher.cpp")
+if(BUILD_PUBLISHER AND EXISTS "${CMAKE_SOURCE_DIR}/publisher/camera_publisher.cpp")
     add_executable(camera_publisher
         publisher/camera_publisher.cpp
         ${IDL_GEN_DIR}/CameraImage.cpp
@@ -129,10 +140,11 @@ if(EXISTS "${CMAKE_SOURCE_DIR}/publisher/camera_publisher.cpp")
     )
 
     add_dependencies(camera_publisher idl_generation)
+    message(STATUS "Publisher target will be built")
 endif()
 
 # Subscriber executable
-if(EXISTS "${CMAKE_SOURCE_DIR}/subscriber/camera_subscriber.cpp")
+if(BUILD_SUBSCRIBER AND EXISTS "${CMAKE_SOURCE_DIR}/subscriber/camera_subscriber.cpp")
     add_executable(camera_subscriber
         subscriber/camera_subscriber.cpp
         ${IDL_GEN_DIR}/CameraImage.cpp
@@ -147,10 +159,11 @@ if(EXISTS "${CMAKE_SOURCE_DIR}/subscriber/camera_subscriber.cpp")
     )
 
     add_dependencies(camera_subscriber idl_generation)
+    message(STATUS "Subscriber target will be built")
 endif()
 
 # QML Subscriber executable
-if(EXISTS "${CMAKE_SOURCE_DIR}/subscriber/camera_subscriber_qml.cpp")
+if(BUILD_SUBSCRIBER_QML AND EXISTS "${CMAKE_SOURCE_DIR}/subscriber/camera_subscriber_qml.cpp")
     qt5_add_resources(QML_RESOURCES subscriber/qml.qrc)
 
     add_executable(camera_subscriber_qml
@@ -169,6 +182,7 @@ if(EXISTS "${CMAKE_SOURCE_DIR}/subscriber/camera_subscriber_qml.cpp")
     )
 
     add_dependencies(camera_subscriber_qml idl_generation)
+    message(STATUS "QML Subscriber target will be built")
 endif()
 
 # Installation (only install targets that were built)

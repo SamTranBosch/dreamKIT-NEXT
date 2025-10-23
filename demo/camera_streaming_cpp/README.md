@@ -108,89 +108,53 @@ Options:
 
 ## Running with Docker
 
-### Quick Start (Recommended)
-
-Use the helper script for convenient Docker operations:
-
-```bash
-chmod +x docker_compose_helper.sh
-./docker_compose_helper.sh build      # Build all images
-./docker_compose_helper.sh up         # Start services
-./docker_compose_helper.sh logs -f    # Follow logs
-./docker_compose_helper.sh down       # Stop services
-```
-
-### Advanced Docker Build Script
-
-For more control over the build process, use the comprehensive build script:
-
-```bash
-chmod +x build_docker.sh
-
-# Build all images
-./build_docker.sh
-
-# Build specific images
-./build_docker.sh --base              # Build only base image
-./build_docker.sh --publisher         # Build only publisher
-./build_docker.sh --subscriber        # Build only subscriber
-
-# Build without cache
-./build_docker.sh --no-cache
-
-# Skip base image rebuild
-./build_docker.sh --skip-base -p -s   # Rebuild apps only
-
-# Dry run (show what would be built)
-./build_docker.sh --dry-run
-
-# Push to registry
-./build_docker.sh --registry myregistry --push
-```
-
-### Manual Docker Build
-
-```bash
-# Build and run
-docker compose build
-docker compose up
-
-# Build without cache
-docker compose build --no-cache
-docker compose up
-
-# Stop
-docker compose down
-```
-
-### Docker Compose Helper Commands
+### Quick Start - Test with Video File (VirtualBox)
 
 ```bash
 # Build images
-./docker_compose_helper.sh build           # Build all images
-./docker_compose_helper.sh build-base      # Build base image only
+docker compose -f docker-compose.test.yml build
 
-# Service management
-./docker_compose_helper.sh up              # Start all services
-./docker_compose_helper.sh down            # Stop all services
-./docker_compose_helper.sh restart         # Restart services
+# Run streaming test with synthetic video
+docker compose -f docker-compose.test.yml up
 
-# Logging
-./docker_compose_helper.sh logs            # Show all logs
-./docker_compose_helper.sh logs -f         # Follow logs
-./docker_compose_helper.sh logs-pub        # Publisher logs only
-./docker_compose_helper.sh logs-sub        # Subscriber logs only
+# View logs
+docker logs -f camera_subscriber_cpp
+```
 
-# Diagnostics
-./docker_compose_helper.sh status          # Show service status
-./docker_compose_helper.sh test            # Run automated test (10 seconds)
+This will stream a 20-second test video with GUI rendering on your X11 display.
 
-# Interactive access
-./docker_compose_helper.sh bash-pub        # Open publisher shell
-./docker_compose_helper.sh bash-sub        # Open subscriber shell
+### Quick Start - Real Camera Hardware (Linux)
 
-# Cleanup
-./docker_compose_helper.sh clean           # Remove all containers and images
+```bash
+# Build images
+docker compose build
+
+# Run with real camera
+docker compose up
+
+# View logs
+docker logs -f camera_subscriber_cpp
+```
+
+### Quick Start - Headless Mode (Server/CI)
+
+```bash
+# Build images
+docker compose -f docker-compose.headless.yml build
+
+# Run in headless mode (no GUI)
+docker compose -f docker-compose.headless.yml up
+
+# View logs
+docker logs -f camera_subscriber_cpp
+```
+
+### Stop Containers
+
+```bash
+docker compose down
+# or for specific config:
+docker compose -f docker-compose.test.yml down
 ```
 
 ## DDS Configuration
@@ -215,28 +179,45 @@ module CameraStreaming {
 };
 ```
 
+## Documentation
+
+For detailed information, refer to:
+- **[QUICK_START_TEST.md](QUICK_START_TEST.md)** - Quick reference for testing with video files
+- **[QUICK_START_HARDWARE.md](QUICK_START_HARDWARE.md)** - Quick reference for real camera hardware
+- **[TESTING_GUIDE.md](TESTING_GUIDE.md)** - Comprehensive testing procedures
+- **[TEST_RESULTS.md](TEST_RESULTS.md)** - Detailed test verification results
+- **[FIXES_APPLIED.md](FIXES_APPLIED.md)** - Technical details of fixes and improvements
+- **[DEPLOYMENT.md](DEPLOYMENT.md)** - Production deployment guidelines
+- **[HARDWARE_TESTING.md](HARDWARE_TESTING.md)** - Hardware-specific testing procedures
+
 ## Troubleshooting
 
-### Camera Access Issues
+### Camera Not Found
 
-If the camera cannot be accessed in Docker:
-- Ensure the device is passed correctly: `--device /dev/video0:/dev/video0`
-- Use `privileged: true` in docker-compose.yml
-- Check camera permissions: `ls -l /dev/video*`
+**Problem:** Publisher shows "Error: Could not open camera 0"
 
-### DDS Communication Issues
+**Solution:**
+- This is expected on VirtualBox (no hardware camera)
+- Use test video file mode: `docker compose -f docker-compose.test.yml up`
+- For real hardware, ensure `/dev/video0` is available: `ls -l /dev/video*`
 
-- Ensure both publisher and subscriber are on the same network
-- Check firewall settings
-- Verify CYCLONEDDS_URI is set correctly
-- Use multicast if available, or configure unicast discovery
+### GUI Window Not Appearing
 
-### Qt Display Issues
+**Problem:** No window visible on X11 display
 
-For headless environments, use `--no-display` flag or set:
-```bash
-export QT_QPA_PLATFORM=offscreen
-```
+**Solution:**
+- Verify X11 display is available: `echo $DISPLAY`
+- Check X11 socket is mounted: `ls -la /tmp/.X11-unix`
+- Ensure .Xauthority permissions: `xhost +local:docker`
+
+### DDS Connection Issues
+
+**Problem:** Publisher and subscriber not communicating
+
+**Solution:**
+- Check Docker network: `docker network ls`
+- Verify containers are on same network: `docker inspect <container_id>`
+- Check DDS configuration in logs: `docker logs camera_publisher_cpp | grep DDS`
 
 ## Performance
 

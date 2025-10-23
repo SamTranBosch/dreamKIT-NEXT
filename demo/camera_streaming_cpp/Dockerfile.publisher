@@ -1,14 +1,14 @@
 # Use the CycloneDDS base image
 FROM cyclonedds-base:latest
 
-# Copy source code
+# Copy source code - only need publisher and IDL for this build
 COPY idl/ /app/idl/
 COPY publisher/ /app/publisher/
 COPY CMakeLists.txt /app/
 
-# Build the project
+# Build only the publisher
 RUN mkdir -p build && cd build && \
-    cmake .. && \
+    cmake -DBUILD_PUBLISHER=ON -DBUILD_SUBSCRIBER=OFF -DBUILD_SUBSCRIBER_QML=OFF .. && \
     make camera_publisher
 
 # Set environment variables for DDS
